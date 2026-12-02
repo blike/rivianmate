@@ -14,11 +14,13 @@ RivianMate is built to keep your vehicle data under your control.
   returns are encrypted with AES-256-GCM using your `APP_SECRET`.
 - **App password.** The web interface is protected by a password hashed with scrypt, and sign-in
   attempts are throttled.
+- **Scoped API keys.** Public [HTTP API](./integrations/api.md) keys are strictly read-only, stored
+  as SHA-256 hashes, optionally expire, and can be revoked anytime under **Settings → Security**.
 - **Read-only vehicle access.** RivianMate never sends commands to the vehicle.
 - **Isolated database.** The bundled PostgreSQL is reachable only inside the Docker network.
 - **No telemetry.** RivianMate doesn't send your data to any RivianMate-run analytics or cloud
   service.
-- **Clean logs.** Logs never include tokens, passwords, your email or vehicle locations.
+- **Clean logs.** Logs never include tokens, API keys, passwords, your email or vehicle locations.
 
 ## Outside services
 
@@ -48,7 +50,8 @@ Neither sends your account, name or vehicle details. Place search runs only when
 - Keep RivianMate behind [HTTPS or a private network](./installation/reverse-proxy.md); never
   forward port 4000 to the internet.
 - Use a strong `POSTGRES_PASSWORD` and a random `APP_SECRET`.
-- Give anything else that reads the database a [read-only user](./integrations/overview.md).
+- Give anything else that reads the database a [read-only user](./integrations/overview.md), and use
+  revocable read-only [API keys](./integrations/api.md) for widgets and scripts.
 - Keep backups somewhere safe: they contain your location history and encrypted tokens.
 - Stay on the latest release. Only the latest is supported with security fixes.
 

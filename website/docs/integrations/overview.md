@@ -6,11 +6,12 @@ description: Ways to use RivianMate's data outside the app.
 
 # Integrations
 
-RivianMate keeps everything in plain PostgreSQL and has a public status endpoint, so it slots into
+RivianMate keeps everything in plain PostgreSQL and exposes a read-only HTTP API, so it slots into
 the rest of a homelab without any plugins.
 
 | Integration                                              | What you get                                                                           |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [HTTP API](./api.md)                                     | Read-only JSON vehicle summaries with API keys, for Homepage widgets and scripts       |
 | [Grafana](./grafana.md)                                  | Fifteen ready-made dashboards: battery health, vampire drain, charging curves and more |
 | [Discord and Apprise](../configuration/notifications.md) | Alerts to almost any messaging service                                                 |
 
@@ -60,4 +61,6 @@ whether setup is done and whether RivianMate is connected to Rivian. Among its f
 }
 ```
 
-The rest of the API needs a signed-in session and isn't meant as a public interface.
+For vehicle data over HTTP, use the [public HTTP API](./api.md) with a read-only API key. The
+remaining `/api/*` endpoints are internal to the web interface, require a browser session and may
+change between releases.

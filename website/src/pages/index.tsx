@@ -60,6 +60,11 @@ const PRINCIPLES: { title: string; body: string }[] = [
 ];
 
 const INTEGRATIONS: { name: string; to: string; body: string }[] = [
+  {
+    name: 'HTTP API',
+    to: '/docs/integrations/api',
+    body: 'Read-only JSON for Homepage and scripts',
+  },
   { name: 'Grafana', to: '/docs/integrations/grafana', body: 'Fifteen ready-made dashboards' },
   {
     name: 'Discord & Apprise',
@@ -266,8 +271,8 @@ function Integrations(): ReactNode {
         <p className="eyebrow">Plays well with</p>
         <h2 className={styles.sectionTitle}>Your homelab, your way</h2>
         <p className={styles.sectionLede}>
-          The data is plain PostgreSQL, so it goes wherever you want it. Owners have wired it into
-          their dashboards and alerts; here&rsquo;s how.
+          The data is plain PostgreSQL with a read-only HTTP API, so it goes wherever you want it.
+          Owners have wired it into their dashboards and alerts; here&rsquo;s how.
         </p>
         <div className={styles.integrationGrid}>
           {INTEGRATIONS.map((i) => (
