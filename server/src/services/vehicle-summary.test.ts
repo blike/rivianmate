@@ -197,19 +197,15 @@ describe('buildVehicleSummary', () => {
     });
   });
 
-  it('marks pluggedIn and Charging when chargerState or liveCharging is active before chargerStatus arrives', () => {
+  it('reads charging as the dashboard does: from chargerStatus or the live session', () => {
+    // The dashboard doesn't count vehicle state's chargerState alone, so neither does the summary.
     expect(
       buildVehicleSummary(
         VEHICLE,
         { chargerState: v('charging_active') },
         { distance: 'mi', temperature: 'F' },
       ),
-    ).toMatchObject({
-      status: 'charging',
-      statusLabel: 'Charging',
-      pluggedIn: true,
-      charging: true,
-    });
+    ).toMatchObject({ status: 'parked', charging: false });
 
     const live = {
       vehicleChargerState: { value: 'charging_active', updatedAt: ts },

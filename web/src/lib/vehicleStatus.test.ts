@@ -42,6 +42,18 @@ describe('vehicleActivity', () => {
     );
     expect(vehicleActivity(undefined)).toBeNull();
   });
+
+  it('shows a charge from the live session before vehicle state reports it, unless driving', () => {
+    expect(vehicleActivity(state({ gearStatus: 'park' }), 'charging_active')?.kind).toBe(
+      'charging',
+    );
+    expect(vehicleActivity(state({ gearStatus: 'drive' }), 'charging_active')?.kind).toBe(
+      'driving',
+    );
+    expect(vehicleActivity(state({ gearStatus: 'park' }), 'charging_complete')?.kind).toBe(
+      'parked',
+    );
+  });
 });
 
 describe('securitySummary', () => {

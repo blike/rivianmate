@@ -1,7 +1,7 @@
 import type { VehicleState } from '@server/api-types';
-import { closureStatuses } from './closures';
+import { securityStatus, vehicleActivity as sharedActivity } from '@server/vehicle-activity';
 import { reportsBrakeFluid } from './fieldSources';
-import { nv, sv, titleCase } from './state';
+import { sv, titleCase } from './state';
 
 /** No reading from a vehicle with the sensors is an absent warning, not a missing level. */
 export function brakeFluidLabel(state: VehicleState | undefined): string {
@@ -108,24 +108,19 @@ export function climateRunning(state: VehicleState | undefined): boolean {
   return PRECONDITIONING_RUNNING.has(sv(state, 'cabinPreconditioningStatus') ?? '');
 }
 
-export type ActivityKind = 'driving' | 'charging' | 'plugged' | 'parked' | 'asleep';
+export type { ActivityKind } from '@server/vehicle-activity';
 
-/** What the vehicle is doing right now, for the dashboard's headline chip. */
+/**
+ * What the vehicle is doing right now, for the dashboard's headline chip.
+ * Pass the live session's charger state so a charge shows as soon as it starts.
+ */
 export function vehicleActivity(
   state: VehicleState | undefined,
-): { kind: ActivityKind; label: string } | null {
-  if (!state) return null;
-  const gear = sv(state, 'gearStatus');
-  const power = sv(state, 'powerState');
-  const speed = nv(state, 'gnssSpeed') ?? 0; // m/s
-  const charger = sv(state, 'chargerStatus');
-  if (gear === 'drive' || gear === 'reverse' || (power === 'go' && speed > 1)) {
-    return { kind: 'driving', label: 'Driving' };
-  }
-  if (charger === 'chrgr_sts_connected_charging') return { kind: 'charging', label: 'Charging' };
-  if (charger === 'chrgr_sts_connected_no_chrg') return { kind: 'plugged', label: 'Plugged in' };
-  if (power === 'sleep') return { kind: 'asleep', label: 'Asleep' };
-  return { kind: 'parked', label: 'Parked' };
+  liveChargerState?: string | number | null,
+) {
+  return state
+    ? sharedActivity(state, liveChargerState == null ? null : String(liveChargerState))
+    : null;
 }
 
 /**
@@ -133,10 +128,7 @@ export function vehicleActivity(
  * unlocked, null if nothing reports a lock state.
  */
 export function securitySummary(state: VehicleState | undefined, model: string | null | undefined) {
-  const { closures, windows } = closureStatuses(state, model);
-  const locks = closures.map((c) => c.locked).filter((l) => l !== null);
-  const locked = locks.length === 0 ? null : locks.every(Boolean);
-  const open = [...closures, ...windows].filter((c) => !c.closed).map((c) => c.label);
+  const { locked, open } = securityStatus(state, model);
   const openLabel =
     open.length === 0
       ? 'All closed'

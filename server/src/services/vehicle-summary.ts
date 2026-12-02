@@ -3,17 +3,11 @@ import type {
   SummaryUnitsMode,
   UnitPreferences,
   VehicleSummaryDto,
-  VehicleSummaryStatus,
 } from '../api-types.js';
-import { closureStatuses } from '../closures.js';
 import type { VehicleState } from '../rivian/types.js';
-import { isChargingState } from './charging-time.js';
+import { unitConversions } from '../units.js';
+import { securityStatus, vehicleActivity } from '../vehicle-activity.js';
 import { NAV_COVERS_MS, stateLocation, stateNumber, stateString } from './state-utils.js';
-
-const METERS_PER_MILE = 1609.344;
-const KM_PER_MILE = 1.609344;
-const FEET_PER_METER = 3.28084;
-const PSI_PER_BAR = 14.50377;
 
 export interface SummaryVehicleMeta {
   id: string;
@@ -38,23 +32,6 @@ function round(value: number | null, digits: number): number | null {
   if (value == null || !Number.isFinite(value)) return null;
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
-}
-
-function classifyStatus(
-  state: VehicleState,
-  speedMps: number | null,
-  charging: boolean,
-  pluggedIn: boolean,
-): { status: VehicleSummaryStatus; statusLabel: string } {
-  const gear = stateString(state, 'gearStatus');
-  const power = stateString(state, 'powerState');
-  if (gear === 'drive' || gear === 'reverse' || (power === 'go' && (speedMps ?? 0) > 1)) {
-    return { status: 'driving', statusLabel: 'Driving' };
-  }
-  if (charging) return { status: 'charging', statusLabel: 'Charging' };
-  if (pluggedIn) return { status: 'plugged', statusLabel: 'Plugged in' };
-  if (power === 'sleep') return { status: 'asleep', statusLabel: 'Asleep' };
-  return { status: 'parked', statusLabel: 'Parked' };
 }
 
 function currentSpeedMps(state: VehicleState): number | null {
@@ -88,21 +65,16 @@ export function buildVehicleSummary(
   prefs: UnitPreferences,
   liveCharging: LiveSessionData | null = null,
 ): VehicleSummaryDto {
-  const imperialDist = prefs.distance === 'mi';
-  const fahrenheit = prefs.temperature === 'F';
-
-  const convertKm = (km: number | null) =>
-    km == null ? null : round(imperialDist ? km / KM_PER_MILE : km, 1);
+  // The same conversions the web app shows, rounded for widgets.
+  const u = unitConversions(prefs);
+  const convertKm = (km: number | null) => round(u.distance(km), 1);
   const convertMetersToDist = (m: number | null) =>
-    m == null ? null : round(imperialDist ? m / METERS_PER_MILE : m / 1000, 1);
+    round(u.distance(m == null ? null : m / 1000), 1);
   const convertSpeedMps = (mps: number | null) =>
-    mps == null ? null : round(imperialDist ? (mps * 3600) / METERS_PER_MILE : mps * 3.6, 1);
-  const convertAltitudeM = (m: number | null) =>
-    m == null ? null : round(imperialDist ? m * FEET_PER_METER : m, 0);
-  const convertTempC = (c: number | null) =>
-    c == null ? null : round(fahrenheit ? (c * 9) / 5 + 32 : c, 1);
-  const convertPressureBar = (bar: number | null) =>
-    bar == null ? null : round(imperialDist ? bar * PSI_PER_BAR : bar, imperialDist ? 1 : 2);
+    round(u.distance(mps == null ? null : mps * 3.6), 1);
+  const convertAltitudeM = (m: number | null) => round(u.elevation(m), 0);
+  const convertTempC = (c: number | null) => round(u.temperature(c), 1);
+  const convertPressureBar = (bar: number | null) => round(u.pressure(bar), u.miles ? 1 : 2);
 
   const speedMps = currentSpeedMps(state);
   const chargerStatus = stateString(state, 'chargerStatus');
@@ -112,12 +84,10 @@ export function buildVehicleSummary(
       ? null
       : String(liveCharging.vehicleChargerState.value);
 
-  const charging =
-    chargerStatus === 'chrgr_sts_connected_charging' ||
-    isChargingState(chargerState) ||
-    isChargingState(liveChargerState);
+  // The dashboard's own reading of what the vehicle is doing.
+  const { kind: status, label: statusLabel } = vehicleActivity(state, liveChargerState);
+  const charging = status === 'charging';
   const pluggedIn = charging || (chargerStatus?.startsWith('chrgr_sts_connected') ?? false);
-  const { status, statusLabel } = classifyStatus(state, speedMps, charging, pluggedIn);
 
   const liveSecondsLeft = charging ? liveNumber(liveCharging?.timeRemaining) : null;
   const rawTimeLeft =
@@ -144,10 +114,7 @@ export function buildVehicleSummary(
     1,
   );
 
-  const { closures, windows } = closureStatuses(state, vehicle.model);
-  const locks = closures.map((c) => c.locked).filter((l): l is boolean => l !== null);
-  const locked = locks.length === 0 ? null : locks.every(Boolean);
-  const openClosures = [...closures, ...windows].filter((c) => !c.closed).map((c) => c.label);
+  const { locked, open: openClosures } = securityStatus(state, vehicle.model);
 
   const currentVersion = stateString(state, 'otaCurrentVersion');
   const availableRaw = stateString(state, 'otaAvailableVersion');
@@ -200,11 +167,11 @@ export function buildVehicleSummary(
     updateAvailable,
     location: fix ? { lat: fix.latitude, lon: fix.longitude, ts: fix.timeStamp } : null,
     units: {
-      distance: prefs.distance,
-      speed: imperialDist ? 'mph' : 'km/h',
+      distance: u.distanceUnit,
+      speed: u.speedUnit,
       temperature: prefs.temperature,
-      pressure: imperialDist ? 'psi' : 'bar',
-      elevation: imperialDist ? 'ft' : 'm',
+      pressure: u.pressureUnit,
+      elevation: u.elevationUnit,
     },
   };
 }

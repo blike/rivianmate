@@ -16,6 +16,7 @@ import type {
 } from './rivian/types.js';
 import type { FeedLatestData, FeedTopic, TopicKind } from './rivian/subscription.js';
 import type { SavedLocation } from './services/locations.js';
+import type { ActivityKind } from './vehicle-activity.js';
 import type { MonitorDiagnostics } from './services/vehicle-monitor.js';
 
 export type {
@@ -135,7 +136,8 @@ export interface VehicleDto {
 
 export type SummaryUnitsMode = 'user' | 'imperial' | 'metric';
 
-export type VehicleSummaryStatus = 'driving' | 'charging' | 'plugged' | 'parked' | 'asleep';
+/** The dashboard's activity: driving, charging, plugged, parked or asleep. */
+export type VehicleSummaryStatus = ActivityKind;
 
 /**
  * Flat, unit-converted vehicle snapshot for dashboards and integrations
