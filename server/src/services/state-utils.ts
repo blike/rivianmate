@@ -17,6 +17,27 @@ const INVALID_SENSOR_STATES = new Set(['fault', 'signal_not_available', 'undefin
 const UNDEFINED_IS_A_VALUE = new Set(['cabinPreconditioningStatus']);
 
 /**
+ * Charge readings Rivian sometimes sends as 0 when it has none (since
+ * 2026.41, for a few seconds at a time; #131), and how high the last reading
+ * has to be for a 0 to be one of those: a pack can't empty in one frame, so a
+ * 0 is believed only when the charge was already this low. In the field's
+ * unit (%, km). Keep in step with migration 0022, which removed the ones
+ * already recorded.
+ */
+const PLACEHOLDER_ZERO_ABOVE: Readonly<Record<string, number>> = {
+  batteryLevel: 2,
+  distanceToEmpty: 10,
+};
+
+/** Whether `incoming` is a 0 standing in for a missing charge reading, given the last one. */
+function isPlaceholderZero(key: string, incoming: TimeStampedValue, prev: unknown): boolean {
+  const above = PLACEHOLDER_ZERO_ABOVE[key];
+  if (above == null || incoming.value !== 0) return false;
+  const last = (prev as TimeStampedValue | undefined)?.value;
+  return typeof last === 'number' && last > above;
+}
+
+/**
  * Readings as the app keeps them, from either feed: numbers without float32
  * noise (53.600002 is 53.6), and bearing as a 0–360 compass heading (legacy
  * sends −180 to 180, Parallax 0–360).
@@ -38,7 +59,8 @@ export function normalizeReadings(delta: VehicleState): VehicleState {
 
 /**
  * Merge a subscription delta into the cached full state, dropping invalid
- * sensor values in favor of the previously known value (HA behavior).
+ * sensor values, and zeros standing in for a missing charge reading, in
+ * favor of the previously known value (HA behavior).
  * Returns the list of property names that actually changed.
  */
 export function mergeVehicleState(
@@ -58,6 +80,7 @@ export function mergeVehicleState(
       continue;
     }
     const prev = cached[key];
+    if (isPlaceholderZero(key, record, prev)) continue;
     // GPS and tires can arrive from either stream. Keep the newest reading,
     // while allowing legacy updates before Parallax reports or after it stops.
     if (timestampOrderedFields.includes(key) && prev) {

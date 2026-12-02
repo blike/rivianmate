@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.12.1 — 2026-11-30
+
+This update fixes **false 0% battery readings on the R2**, and RivianMate now has **a documentation
+site** at [rivianmate.org](https://rivianmate.org).
+
+### Fixes
+
+#### R2: battery and range briefly dropping to 0%
+
+Since software update 2026.41, an R2's legacy feed sometimes reports 0% charge and 0 range for a few
+seconds, then goes back to the real value. RivianMate saved these as real readings, so:
+
+- History's battery and range lines dipped to 0% and straight back up, several times a day.
+- A drive or charge that started or ended on one of these readings showed the wrong starting or
+  ending charge and range, and the wrong energy used.
+
+RivianMate now ignores these readings. The update also removes the ones already saved and corrects
+the drives and charges they affected. Other models weren't affected.
+
+### Documentation
+
+- New documentation site at [rivianmate.org](https://rivianmate.org).
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+Technical details
+
+#### Migrations
+
+- `0022_placeholder_zero_charge` deletes recorded `batteryLevel` and `distanceToEmpty` readings of 0
+  whose previous reading was above 2% (or 10 km), and restores the reading held at the time on
+  drives and charges that took one. Imported data is left alone. #133
+
+#### Pull requests
+
+#129 #130 #133
+
+### Thanks
+
+@MrSerious0 for reporting #131.
+
+**Full Changelog**:
+[https://github.com/blike/rivianmate/compare/v0.12.0...v0.12.1](https://github.com/blike/rivianmate/compare/v0.12.0...v0.12.1)
+
 ## v0.12.0 — 2026-11-21
 
 This update brings **delivery tracking for a Rivian on order**, **battery pack temperatures**, **a

@@ -1,80 +1,9 @@
 {
-  "id": "aec92515-1003-4865-a97e-53069ea280b4",
+  "id": "093e38ba-64ae-4818-a98f-18db53246ebd",
   "prevId": "f207116f-b377-4b48-ab47-9bc16546b829",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.api_keys": {
-      "name": "api_keys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_hash": {
-          "name": "key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'read'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "api_keys_key_hash_unique": {
-          "name": "api_keys_key_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key_hash"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.app_settings": {
       "name": "app_settings",
       "schema": "",
@@ -172,9 +101,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "charging_curve_points_import_idx": {
           "name": "charging_curve_points_import_idx",
@@ -187,25 +116,25 @@
             }
           ],
           "isUnique": false,
-          "where": "\"charging_curve_points\".\"import_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"charging_curve_points\".\"import_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "charging_curve_points_session_id_charging_sessions_id_fk": {
           "name": "charging_curve_points_session_id_charging_sessions_id_fk",
           "tableFrom": "charging_curve_points",
-          "tableTo": "charging_sessions",
           "columnsFrom": [
             "session_id"
           ],
+          "tableTo": "charging_sessions",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -431,9 +360,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "charging_vehicle_rivian_tx_idx": {
           "name": "charging_vehicle_rivian_tx_idx",
@@ -452,37 +381,37 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "charging_sessions_vehicle_id_vehicles_id_fk": {
           "name": "charging_sessions_vehicle_id_vehicles_id_fk",
           "tableFrom": "charging_sessions",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "charging_sessions_wallbox_id_wallboxes_wallbox_id_fk": {
           "name": "charging_sessions_wallbox_id_wallboxes_wallbox_id_fk",
           "tableFrom": "charging_sessions",
-          "tableTo": "wallboxes",
           "columnsFrom": [
             "wallbox_id"
           ],
+          "tableTo": "wallboxes",
           "columnsTo": [
             "wallbox_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -557,24 +486,24 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "drivers_vehicle_id_vehicles_id_fk": {
           "name": "drivers_vehicle_id_vehicles_id_fk",
           "tableFrom": "drivers",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -828,9 +757,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "drives_driver_started_idx": {
           "name": "drives_driver_started_idx",
@@ -849,37 +778,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "drives_vehicle_id_vehicles_id_fk": {
           "name": "drives_vehicle_id_vehicles_id_fk",
           "tableFrom": "drives",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "drives_driver_id_drivers_id_fk": {
           "name": "drives_driver_id_drivers_id_fk",
           "tableFrom": "drives",
-          "tableTo": "drivers",
           "columnsFrom": [
             "driver_id"
           ],
+          "tableTo": "drivers",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -1016,15 +945,15 @@
         "import_batches_vehicle_id_vehicles_id_fk": {
           "name": "import_batches_vehicle_id_vehicles_id_fk",
           "tableFrom": "import_batches",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1061,28 +990,28 @@
         "import_session_fills_import_id_import_batches_id_fk": {
           "name": "import_session_fills_import_id_import_batches_id_fk",
           "tableFrom": "import_session_fills",
-          "tableTo": "import_batches",
           "columnsFrom": [
             "import_id"
           ],
+          "tableTo": "import_batches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "import_session_fills_session_id_charging_sessions_id_fk": {
           "name": "import_session_fills_session_id_charging_sessions_id_fk",
           "tableFrom": "import_session_fills",
-          "tableTo": "charging_sessions",
           "columnsFrom": [
             "session_id"
           ],
+          "tableTo": "charging_sessions",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1176,9 +1105,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "location_points_import_idx": {
           "name": "location_points_import_idx",
@@ -1191,38 +1120,38 @@
             }
           ],
           "isUnique": false,
-          "where": "\"location_points\".\"import_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"location_points\".\"import_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "location_points_vehicle_id_vehicles_id_fk": {
           "name": "location_points_vehicle_id_vehicles_id_fk",
           "tableFrom": "location_points",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "location_points_drive_id_drives_id_fk": {
           "name": "location_points_drive_id_drives_id_fk",
           "tableFrom": "location_points",
-          "tableTo": "drives",
           "columnsFrom": [
             "drive_id"
           ],
+          "tableTo": "drives",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1274,15 +1203,15 @@
         "ota_release_notes_vehicle_id_vehicles_id_fk": {
           "name": "ota_release_notes_vehicle_id_vehicles_id_fk",
           "tableFrom": "ota_release_notes",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1352,37 +1281,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "parallax_archive_vehicle_seq_vehicles_seq_fk": {
           "name": "parallax_archive_vehicle_seq_vehicles_seq_fk",
           "tableFrom": "parallax_archive",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_seq"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "seq"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "parallax_archive_topic_id_parallax_topics_id_fk": {
           "name": "parallax_archive_topic_id_parallax_topics_id_fk",
           "tableFrom": "parallax_archive",
-          "tableTo": "parallax_topics",
           "columnsFrom": [
             "topic_id"
           ],
+          "tableTo": "parallax_topics",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1431,28 +1360,28 @@
         "parallax_chunks_vehicle_seq_vehicles_seq_fk": {
           "name": "parallax_chunks_vehicle_seq_vehicles_seq_fk",
           "tableFrom": "parallax_chunks",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_seq"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "seq"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "parallax_chunks_topic_id_parallax_topics_id_fk": {
           "name": "parallax_chunks_topic_id_parallax_topics_id_fk",
           "tableFrom": "parallax_chunks",
-          "tableTo": "parallax_topics",
           "columnsFrom": [
             "topic_id"
           ],
+          "tableTo": "parallax_topics",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1511,15 +1440,15 @@
         "parallax_latest_vehicle_id_vehicles_id_fk": {
           "name": "parallax_latest_vehicle_id_vehicles_id_fk",
           "tableFrom": "parallax_latest",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_id"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1546,15 +1475,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "parallax_topics_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "32767",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "rvm": {
@@ -1570,10 +1499,10 @@
       "uniqueConstraints": {
         "parallax_topics_rvm_unique": {
           "name": "parallax_topics_rvm_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "rvm"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1768,38 +1697,38 @@
             }
           ],
           "isUnique": false,
-          "where": "\"state_changes\".\"import_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"state_changes\".\"import_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "state_changes_vehicle_seq_vehicles_seq_fk": {
           "name": "state_changes_vehicle_seq_vehicles_seq_fk",
           "tableFrom": "state_changes",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_seq"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "seq"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "state_changes_field_id_state_fields_id_fk": {
           "name": "state_changes_field_id_state_fields_id_fk",
           "tableFrom": "state_changes",
-          "tableTo": "state_fields",
           "columnsFrom": [
             "field_id"
           ],
+          "tableTo": "state_fields",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1827,15 +1756,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "state_fields_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "32767",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -1851,10 +1780,10 @@
       "uniqueConstraints": {
         "state_fields_name_unique": {
           "name": "state_fields_name_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1896,25 +1825,25 @@
             }
           ],
           "isUnique": false,
-          "where": "\"state_heartbeats\".\"import_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"state_heartbeats\".\"import_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "state_heartbeats_vehicle_seq_vehicles_seq_fk": {
           "name": "state_heartbeats_vehicle_seq_vehicles_seq_fk",
           "tableFrom": "state_heartbeats",
-          "tableTo": "vehicles",
           "columnsFrom": [
             "vehicle_seq"
           ],
+          "tableTo": "vehicles",
           "columnsTo": [
             "seq"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1990,9 +1919,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "trip_activities_trip_idx": {
           "name": "trip_activities_trip_idx",
@@ -2005,24 +1934,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "trip_activities_trip_id_trips_id_fk": {
           "name": "trip_activities_trip_id_trips_id_fk",
           "tableFrom": "trip_activities",
-          "tableTo": "trips",
           "columnsFrom": [
             "trip_id"
           ],
+          "tableTo": "trips",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2084,24 +2013,24 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "trip_exclusions_trip_id_trips_id_fk": {
           "name": "trip_exclusions_trip_id_trips_id_fk",
           "tableFrom": "trip_exclusions",
-          "tableTo": "trips",
           "columnsFrom": [
             "trip_id"
           ],
+          "tableTo": "trips",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2183,9 +2112,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -2211,15 +2140,15 @@
           "primaryKey": false,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "vehicles_seq_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "32767",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "vin": {
@@ -2284,17 +2213,17 @@
       "uniqueConstraints": {
         "vehicles_seq_unique": {
           "name": "vehicles_seq_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "seq"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "vehicles_vin_unique": {
           "name": "vehicles_vin_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "vin"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2366,24 +2295,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "wallbox_readings_wallbox_id_wallboxes_wallbox_id_fk": {
           "name": "wallbox_readings_wallbox_id_wallboxes_wallbox_id_fk",
           "tableFrom": "wallbox_readings",
-          "tableTo": "wallboxes",
           "columnsFrom": [
             "wallbox_id"
           ],
+          "tableTo": "wallboxes",
           "columnsTo": [
             "wallbox_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2481,10 +2410,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

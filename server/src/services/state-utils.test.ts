@@ -138,6 +138,43 @@ describe('mergeVehicleState', () => {
     expect((cached.chargerStatus as { value: unknown }).value).toBe('chrgr_sts_not_connected');
   });
 
+  it('drops a zero charge sent in place of a reading, keeping the previous one (#131)', () => {
+    const cached: VehicleState = {
+      batteryLevel: { timeStamp: 't0', value: 76.3 },
+      distanceToEmpty: { timeStamp: 't0', value: 290 },
+    };
+    const changed = mergeVehicleState(cached, {
+      batteryLevel: { timeStamp: 't1', value: 0 },
+      distanceToEmpty: { timeStamp: 't1', value: 0 },
+    });
+    expect(changed).toEqual([]);
+    expect(cached.batteryLevel).toEqual({ timeStamp: 't0', value: 76.3 });
+    expect(cached.distanceToEmpty).toEqual({ timeStamp: 't0', value: 290 });
+  });
+
+  it('believes a zero charge once the charge was already that low', () => {
+    const cached: VehicleState = {
+      batteryLevel: { timeStamp: 't0', value: 0.4 },
+      distanceToEmpty: { timeStamp: 't0', value: 3 },
+    };
+    const changed = mergeVehicleState(cached, {
+      batteryLevel: { timeStamp: 't1', value: 0 },
+      distanceToEmpty: { timeStamp: 't1', value: 0 },
+    });
+    expect(changed.sort()).toEqual(['batteryLevel', 'distanceToEmpty']);
+    expect(mergeVehicleState({}, { batteryLevel: { timeStamp: 't1', value: 0 } })).toEqual([
+      'batteryLevel',
+    ]);
+  });
+
+  it('keeps zeros that are readings in other fields', () => {
+    const cached: VehicleState = { timeToEndOfCharge: { timeStamp: 't0', value: 3600 } };
+    const changed = mergeVehicleState(cached, {
+      timeToEndOfCharge: { timeStamp: 't1', value: 0 },
+    });
+    expect(changed).toEqual(['timeToEndOfCharge']);
+  });
+
   it('does not report unchanged values', () => {
     const cached: VehicleState = {
       powerState: { timeStamp: 't0', value: 'sleep' },
