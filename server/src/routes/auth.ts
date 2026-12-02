@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StatusResponse } from '../api-types.js';
 import type { AppContext } from '../context.js';
-import { hashPassword, verifyPassword } from '../crypto.js';
+import { API_KEY_PREFIX, hashPassword, verifyPassword } from '../crypto.js';
 import { appSettings } from '../db/schema.js';
 import { passwordProblem } from '../password-policy.js';
 import { holdLookupsForChoice, lookupChoicePending } from './settings.js';
@@ -37,18 +37,19 @@ const changeSchema = z.object({
 });
 
 /**
- * Authenticates a request via `Authorization: Bearer <key>` or the session cookie.
- * When an Authorization header is present, it is evaluated exclusively (no silent fallback to cookie).
+ * Authenticates a request via `Authorization: Bearer rmk_…` or the session cookie.
+ * Only a RivianMate key counts as a key attempt, and a bad one fails without
+ * falling back to the cookie. Any other Authorization header, such as the
+ * Basic credentials a browser resends to a proxy using basic auth, is left
+ * alone so the session cookie still signs the browser in.
  */
 export async function authenticate(
   ctx: AppContext,
   request: FastifyRequest,
 ): Promise<AuthPrincipal | null> {
-  const header = request.headers.authorization;
-  if (typeof header === 'string') {
-    const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-    if (!match) return null;
-    const key = await ctx.apiKeys.verify(match[1]!);
+  const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization?.trim() ?? '');
+  if (match?.[1]?.startsWith(API_KEY_PREFIX)) {
+    const key = await ctx.apiKeys.verify(match[1]);
     return key ? { method: 'api_key', keyId: key.id } : null;
   }
   return ctx.crypto.verifySession(request.cookies[SESSION_COOKIE]) ? { method: 'session' } : null;

@@ -120,20 +120,27 @@ describe('API authentication and authorization', () => {
     expect(cookieSession.json()).toEqual({ authed: true });
   });
 
-  it('rejects an invalid Authorization header without falling back to a session cookie', async () => {
+  it('rejects an invalid API key without falling back to a session cookie', async () => {
     const res = await app.inject({
       url: '/api/vehicles',
       headers: { authorization: 'Bearer rmk_invalid' },
       cookies: { rivianmate_session: crypto.createSession(60_000) },
     });
     expect(res.statusCode).toBe(401);
+  });
 
-    const malformed = await app.inject({
-      url: '/api/vehicles',
-      headers: { authorization: 'Basic dXNlcjpwYXNz' },
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
-    });
-    expect(malformed.statusCode).toBe(401);
+  it('ignores other Authorization headers, so a basic-auth proxy keeps the browser signed in', async () => {
+    const session = crypto.createSession(60_000);
+    for (const authorization of ['Basic dXNlcjpwYXNz', 'Bearer some-proxy-token']) {
+      const withCookie = await app.inject({
+        url: '/api/vehicles',
+        headers: { authorization },
+        cookies: { rivianmate_session: session },
+      });
+      expect(withCookie.statusCode, authorization).toBe(200);
+      const without = await app.inject({ url: '/api/vehicles', headers: { authorization } });
+      expect(without.statusCode, authorization).toBe(401);
+    }
   });
 
   it('rejects write scope requests when creating API keys', async () => {
