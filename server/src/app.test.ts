@@ -27,7 +27,8 @@ describe('API authentication and authorization', () => {
       log: silentLogger,
       db: {
         select: () => ({
-          from: async () => [],
+          // Awaited directly for the vehicle list, or narrowed with where() for a render.
+          from: () => Object.assign(Promise.resolve([]), { where: async () => [] }),
         }),
       },
       crypto,
@@ -47,7 +48,20 @@ describe('API authentication and authorization', () => {
               }
             : undefined,
       },
-      teslamate: { getVehicles: () => [] },
+      teslamate: {
+        getVehicles: () => [
+          {
+            id: 'tm-1',
+            vin: '5YJ3E1',
+            name: 'Red',
+            make: 'Tesla',
+            model: 'Model 3',
+            modelYear: 2021,
+            renders: [],
+            source: 'teslamate',
+          },
+        ],
+      },
       bus: { latestChargingSession: () => null },
     } as unknown as AppContext;
     app = await buildApp(ctx);
@@ -185,5 +199,35 @@ describe('API authentication and authorization', () => {
       expect(res.statusCode, `${c.method} ${c.url}`).toBe(403);
       expect(res.json().error).toBe('This endpoint requires a browser session');
     }
+  });
+
+  it('keeps the API to Rivian vehicles, while the web app still lists TeslaMate ones', async () => {
+    const byKey = await app.inject({
+      url: '/api/vehicles',
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
+    expect(byKey.json().map((v: { id: string }) => v.id)).toEqual(['v1']);
+
+    const bySession = await app.inject({
+      url: '/api/vehicles',
+      cookies: { rivianmate_session: crypto.createSession(60_000) },
+    });
+    expect(bySession.json().map((v: { id: string }) => v.id)).toEqual(['v1', 'tm-1']);
+
+    const tmSummary = await app.inject({
+      url: '/api/vehicles/tm-1/summary',
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
+    expect(tmSummary.statusCode).toBe(404);
+  });
+
+  it('accepts a valid API key on vehicle renders', async () => {
+    // No picture stored, so 404: past authentication, not 401 or 403.
+    const res = await app.inject({
+      url: '/api/vehicles/v1/render/three-quarter',
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: 'No render' });
   });
 });

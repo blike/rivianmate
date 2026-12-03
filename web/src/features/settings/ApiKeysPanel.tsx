@@ -83,22 +83,18 @@ export function ApiKeysPanel() {
       <SettingsGroup
         title="API keys"
         action={
-          !adding && (
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                createKey.reset();
-                setAdding(true);
-              }}
-            >
-              Create key
-            </button>
-          )
-        }
-        note={
-          !isPending &&
-          'Read-only keys authenticate GET /api/vehicles and GET /api/vehicles/:id/summary via the Authorization: Bearer <key> header.'
+          // Hidden rather than removed while the form is open: the button is taller than the
+          // title, so dropping it would shrink the header and shift the page.
+          <button
+            type="button"
+            className={`btn-secondary ${adding ? 'invisible' : ''}`}
+            onClick={() => {
+              createKey.reset();
+              setAdding(true);
+            }}
+          >
+            Create key
+          </button>
         }
       >
         {created && (

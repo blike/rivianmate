@@ -41,7 +41,7 @@ const summaryQuery = z.object({
 });
 
 export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
-  app.get('/api/vehicles', { config: { apiKey: true } }, async (): Promise<VehicleDto[]> => {
+  app.get('/api/vehicles', { config: { apiKey: true } }, async (request): Promise<VehicleDto[]> => {
     const rows = await ctx.db.select().from(vehicles);
     const fromMonitor = ctx.monitor.getVehicles();
     const images = new Map(rows.map((r) => [r.id, r.images]));
@@ -57,12 +57,14 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
         renders: rendersOf(images.get(r.id)),
         source: 'rivian' as const,
       })),
-      ...ctx.teslamate.getVehicles(),
+      // The API is Rivian-only; the web app also shows TeslaMate vehicles.
+      ...(request.viaApiKey ? [] : ctx.teslamate.getVehicles()),
     ];
   });
 
   app.get<{ Params: { id: string; view: string } }>(
     '/api/vehicles/:id/render/:view',
+    { config: { apiKey: true } },
     async (request, reply) => {
       const view = VEHICLE_VIEWS.find((v) => v === request.params.view);
       const [row] = await ctx.db
@@ -85,6 +87,8 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
     async (request, reply): Promise<VehicleSummaryDto | void> => {
       const { units } = summaryQuery.parse(request.query);
       const id = request.params.id;
+      // Rivian vehicles only; TeslaMate vehicles aren't part of the API.
+      if (isTeslaMateVehicle(id)) return reply.code(404).send({ error: 'Not found' });
       const state = vehicleState(ctx, id);
       if (!state) return reply.code(404).send({ error: 'No state yet' });
       const meta = await vehicleMeta(ctx, id);
@@ -179,18 +183,6 @@ export function vehicleState(ctx: AppContext, vehicleId: string) {
 }
 
 async function vehicleMeta(ctx: AppContext, vehicleId: string): Promise<SummaryVehicleMeta> {
-  if (isTeslaMateVehicle(vehicleId)) {
-    const tm = ctx.teslamate.getVehicles().find((v) => v.id === vehicleId);
-    return {
-      id: vehicleId,
-      vin: tm?.vin ?? '',
-      name: tm?.name ?? null,
-      make: tm?.make ?? null,
-      model: tm?.model ?? null,
-      modelYear: tm?.modelYear ?? null,
-      source: 'teslamate',
-    };
-  }
   const monitored = ctx.monitor.getVehicles().find((v) => v.id === vehicleId);
   if (monitored) {
     return {

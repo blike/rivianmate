@@ -30,7 +30,7 @@ shows them on a web dashboard you can open from any browser.
 | Your browser           | Shows the dashboard, with live updates pushed from the server                      |
 
 Optional extras read from the same database or sit beside it: the
-[public HTTP API](./integrations/api.md) and [Grafana dashboards](./integrations/grafana.md).
+[RivianMate API](./integrations/api.md) and [Grafana dashboards](./integrations/grafana.md).
 
 ## Where to start
 

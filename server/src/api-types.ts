@@ -150,7 +150,8 @@ export interface VehicleSummaryDto {
   make: string | null;
   model: string | null;
   modelYear: number | null;
-  source: 'rivian' | 'teslamate';
+  /** Always Rivian: the API leaves out TeslaMate vehicles. */
+  source: 'rivian';
   status: VehicleSummaryStatus;
   statusLabel: string;
   online: boolean | null;

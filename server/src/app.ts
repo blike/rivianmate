@@ -32,6 +32,10 @@ declare module 'fastify' {
     /** Opt this route into read-only Bearer API key authentication. */
     apiKey?: boolean;
   }
+  interface FastifyRequest {
+    /** Signed in with an API key rather than a browser session. */
+    viaApiKey: boolean;
+  }
 }
 
 const PUBLIC_PATHS = new Set(['/api/status', '/api/setup', '/api/auth/login']);
@@ -80,6 +84,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
 
   // Judged by the route that matched, not the raw URL: the router decodes
   // the path, so "/%61pi/..." reaches the same handlers as "/api/...".
+  app.decorateRequest('viaApiKey', false);
   app.addHook('preHandler', async (request, reply) => {
     const route = request.routeOptions.url ?? '';
     if (!route.startsWith('/api/') || PUBLIC_PATHS.has(route)) return;
@@ -88,6 +93,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       return reply.code(401).send({ error: 'Not authenticated' });
     }
     if (auth.method === 'api_key') {
+      request.viaApiKey = true;
       if (!request.routeOptions.config.apiKey || !READ_METHODS.has(request.method)) {
         return reply.code(403).send({ error: 'This endpoint requires a browser session' });
       }

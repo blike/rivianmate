@@ -16,7 +16,7 @@ export interface SummaryVehicleMeta {
   make: string | null;
   model: string | null;
   modelYear: number | null;
-  source: 'rivian' | 'teslamate';
+  source: 'rivian';
 }
 
 export function resolveSummaryUnits(

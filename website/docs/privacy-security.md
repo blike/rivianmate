@@ -14,7 +14,7 @@ RivianMate is built to keep your vehicle data under your control.
   returns are encrypted with AES-256-GCM using your `APP_SECRET`.
 - **App password.** The web interface is protected by a password hashed with scrypt, and sign-in
   attempts are throttled.
-- **Scoped API keys.** Public [HTTP API](./integrations/api.md) keys are strictly read-only, stored
+- **Scoped API keys.** [RivianMate API](./integrations/api.md) keys are strictly read-only, stored
   as SHA-256 hashes, optionally expire, and can be revoked anytime under **Settings → Security**.
 - **Read-only vehicle access.** RivianMate never sends commands to the vehicle.
 - **Isolated database.** The bundled PostgreSQL is reachable only inside the Docker network.

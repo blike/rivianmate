@@ -14,7 +14,7 @@ they survive updates and restores.
 | **Locations**     | Saved places such as home and work, with an electricity rate for each, used for charging costs and drive labels       |
 | **Notifications** | Destinations (Discord, Apprise) and which alerts to send. See [Notifications](./notifications.md)                     |
 | **Import Data**   | Bring in history from other apps. See [Importing data](../import/overview.md)                                         |
-| **API & Feeds**   | How RivianMate is talking to Rivian: the live stream, fallback polling and request history                            |
+| **Data Feeds**    | How RivianMate is talking to Rivian: the live stream, fallback polling and request history                            |
 | **Security**      | Change the RivianMate password, and create or revoke read-only [API keys](../integrations/api.md)                     |
 | **Logs**          | Recent server logs, with a download for bug reports                                                                   |
 | **About**         | Version, commit and links                                                                                             |

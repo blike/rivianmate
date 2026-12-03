@@ -41,7 +41,7 @@ const sections = [
   },
   {
     id: 'api',
-    label: 'API & Feeds',
+    label: 'Data Feeds',
     description: 'How data is arriving from Rivian.',
     icon: <PulseIcon />,
   },
