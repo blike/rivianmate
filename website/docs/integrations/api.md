@@ -193,6 +193,3 @@ widget:
 
 Replace `<vehicleId>` with the `id` returned by `GET /api/vehicles`, and adjust the suffixes if you
 use metric units (`km`, `°C`).
-
-The repository's [`docs/API.md`](https://github.com/blike/rivianmate/blob/main/docs/API.md) has the
-same reference alongside the code.

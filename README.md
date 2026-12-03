@@ -15,7 +15,8 @@ Drives, charging, battery health, and live vehicle state, recorded in your own d
 a dashboard you can open from anywhere.
 
 [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) ·
-[Configuration](#configuration) · [API](docs/API.md) · [Contributing](#contributing)
+[Configuration](#configuration) · [API](https://rivianmate.org/docs/integrations/api) ·
+[Contributing](#contributing)
 
 ## Why RivianMate
 
@@ -106,7 +107,8 @@ a dashboard you can open from anywhere.
   flat, unit-converted vehicle snapshot for dashboard widgets (such as Homepage) and scripts.
 - Authenticated with revocable read-only Bearer API keys managed under **Settings → Security**.
 - Served from RivianMate's local cache and database without polling Rivian or waking the vehicle.
-- See [docs/API.md](docs/API.md) for key setup, response schemas, and a Homepage widget example.
+- See the [API docs](https://rivianmate.org/docs/integrations/api) for key setup, response schemas,
+  and a Homepage widget example.
 
 ## Screenshots
 
