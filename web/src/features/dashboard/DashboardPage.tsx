@@ -12,6 +12,7 @@ import { sv, titleCase } from '../../lib/state';
 import { brakeFluidLabel, chargePortLabel, twelveVoltLabel } from '../../lib/vehicleStatus';
 import { ClimatePanel } from './ClimatePanel';
 import { ConnectivityRows } from './ConnectivityPanel';
+import { LiveDriveHud } from './DriveHud';
 import { Overview } from './Overview';
 import { RecentActivity } from './RecentActivity';
 import { SchedulesSection } from './SchedulesSection';
@@ -49,6 +50,8 @@ export function DashboardPage(props: {
 
       <div className="space-y-10">
         <div className="space-y-4">
+          {/* While a drive is under way, it leads the page. */}
+          <LiveDriveHud vehicleId={props.vehicleId} />
           <LoadingScope loading={isPending}>
             <Overview vehicleId={props.vehicleId} vehicle={v} state={state} />
           </LoadingScope>
