@@ -7,17 +7,24 @@ import type {
   SchedulesDto,
   VehicleDto,
   VehicleInsightsDto,
+  VehicleSummaryDto,
 } from '../api-types.js';
 import type { AppContext } from '../context.js';
 import { vehicles } from '../db/schema.js';
 import { pluggedInAt } from '../services/charge-spans.js';
 import { isTimeZone } from '../services/imports/time-zone.js';
+import {
+  type SummaryVehicleMeta,
+  buildVehicleSummary,
+  resolveSummaryUnits,
+} from '../services/vehicle-summary.js';
 import { VEHICLE_VIEWS, type VehicleImageUrls, type VehicleView } from '../rivian/types.js';
 import { isTeslaMateVehicle } from '../teslamate/ids.js';
 import { NO_SCHEDULES } from '../teslamate/source.js';
 import { placeContext } from './charging.js';
 import { drivePlace } from './history.js';
 import { sendRender } from './render-proxy.js';
+import { DEFAULT_UNITS, getUnitPreferences } from './settings.js';
 
 /** The views a vehicle has a render for. */
 const rendersOf = (images: VehicleImageUrls | null | undefined): VehicleView[] =>
@@ -29,8 +36,12 @@ const parkedDaysQuery = z.object({
   tz: z.string().max(64).optional(),
 });
 
+const summaryQuery = z.object({
+  units: z.enum(['user', 'imperial', 'metric']).default('user'),
+});
+
 export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
-  app.get('/api/vehicles', async (): Promise<VehicleDto[]> => {
+  app.get('/api/vehicles', { config: { apiKey: true } }, async (request): Promise<VehicleDto[]> => {
     const rows = await ctx.db.select().from(vehicles);
     const fromMonitor = ctx.monitor.getVehicles();
     const images = new Map(rows.map((r) => [r.id, r.images]));
@@ -46,12 +57,14 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
         renders: rendersOf(images.get(r.id)),
         source: 'rivian' as const,
       })),
-      ...ctx.teslamate.getVehicles(),
+      // The API is Rivian-only; the web app also shows TeslaMate vehicles.
+      ...(request.viaApiKey ? [] : ctx.teslamate.getVehicles()),
     ];
   });
 
   app.get<{ Params: { id: string; view: string } }>(
     '/api/vehicles/:id/render/:view',
+    { config: { apiKey: true } },
     async (request, reply) => {
       const view = VEHICLE_VIEWS.find((v) => v === request.params.view);
       const [row] = await ctx.db
@@ -67,6 +80,24 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
     if (!state) return reply.code(404).send({ error: 'No state yet' });
     return state;
   });
+
+  app.get<{ Params: { id: string } }>(
+    '/api/vehicles/:id/summary',
+    { config: { apiKey: true } },
+    async (request, reply): Promise<VehicleSummaryDto | void> => {
+      const { units } = summaryQuery.parse(request.query);
+      const id = request.params.id;
+      // Rivian vehicles only; TeslaMate vehicles aren't part of the API.
+      if (isTeslaMateVehicle(id)) return reply.code(404).send({ error: 'Not found' });
+      const state = vehicleState(ctx, id);
+      if (!state) return reply.code(404).send({ error: 'No state yet' });
+      const meta = await vehicleMeta(ctx, id);
+      const userUnits = units === 'user' ? await getUnitPreferences(ctx) : DEFAULT_UNITS;
+      const prefs = resolveSummaryUnits(units, userUnits);
+      const liveCharging = ctx.bus.latestChargingSession(id);
+      return buildVehicleSummary(meta, state, prefs, liveCharging);
+    },
+  );
 
   // A session starts when it charges, so when it was plugged in comes from
   // the recorded charger status instead.
@@ -149,6 +180,31 @@ export function vehicleState(ctx: AppContext, vehicleId: string) {
   return isTeslaMateVehicle(vehicleId)
     ? ctx.teslamate.getState(vehicleId)
     : ctx.monitor.getState(vehicleId);
+}
+
+async function vehicleMeta(ctx: AppContext, vehicleId: string): Promise<SummaryVehicleMeta> {
+  const monitored = ctx.monitor.getVehicles().find((v) => v.id === vehicleId);
+  if (monitored) {
+    return {
+      id: monitored.id,
+      vin: monitored.vin,
+      name: monitored.name,
+      make: monitored.make,
+      model: monitored.model,
+      modelYear: monitored.modelYear,
+      source: 'rivian',
+    };
+  }
+  const [row] = await ctx.db.select().from(vehicles).where(eq(vehicles.id, vehicleId)).limit(1);
+  return {
+    id: vehicleId,
+    vin: row?.vin ?? '',
+    name: row?.name ?? null,
+    make: row?.make ?? null,
+    model: row?.model ?? null,
+    modelYear: row?.modelYear ?? null,
+    source: 'rivian',
+  };
 }
 
 /** Navigation's stops by the saved location they're in ("Home" near a wallbox), where they are. */

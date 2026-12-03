@@ -100,6 +100,15 @@ a dashboard you can open from anywhere.
 - Load them by pointing Grafana at the folder; see [docs/GRAFANA.md](docs/GRAFANA.md).
 - Tested with Grafana 13.2.4 only; other versions may work but have not been tried.
 
+### RivianMate API
+
+- Read-only JSON endpoints (`GET /api/vehicles` and `GET /api/vehicles/:id/summary`) returning a
+  flat, unit-converted vehicle snapshot for dashboard widgets (such as Homepage) and scripts.
+- Authenticated with revocable read-only Bearer API keys managed under **Settings → Security**.
+- Served from RivianMate's local cache and database without polling Rivian or waking the vehicle.
+- See the [API docs](https://rivianmate.org/docs/integrations/api) for key setup, response schemas,
+  and a Homepage widget example.
+
 ## Screenshots
 
 <p>

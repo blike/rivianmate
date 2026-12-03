@@ -1,33 +1,26 @@
 import type { UnitPreferences } from '@server/api-types';
+import { KM_TO_MI, unitConversions } from '@server/units';
 import { fmt } from './state';
 
 export const DEFAULT_UNITS: UnitPreferences = { distance: 'mi', temperature: 'F' };
-
-const KM_TO_MI = 0.621371;
 
 /**
  * Display conversions. All inputs are in the units Rivian/the server store:
  * kilometres, km/h and °C.
  */
 export function unitFormatter(units: UnitPreferences) {
-  const miles = units.distance === 'mi';
-  const fahrenheit = units.temperature === 'F';
-
-  const distance = (km: number | null | undefined): number | null =>
-    km == null ? null : miles ? km * KM_TO_MI : km;
-  const temperature = (c: number | null | undefined): number | null =>
-    c == null ? null : fahrenheit ? (c * 9) / 5 + 32 : c;
-
-  const elevation = (m: number | null | undefined): number | null =>
-    m == null ? null : miles ? m * 3.28084 : m;
-
-  const distanceUnit = miles ? 'mi' : 'km';
-  const elevationUnit = miles ? 'ft' : 'm';
-  const pressureUnit = miles ? 'psi' : 'bar';
-  /** Tire pressure: Rivian reports bar. */
-  const pressure = (bar: number | null | undefined): number | null =>
-    bar == null ? null : miles ? bar * 14.5038 : bar;
-  const speedUnit = miles ? 'mph' : 'km/h';
+  const {
+    miles,
+    fahrenheit,
+    distanceUnit,
+    elevationUnit,
+    pressureUnit,
+    speedUnit,
+    distance,
+    temperature,
+    elevation,
+    pressure,
+  } = unitConversions(units);
   const temperatureUnit = fahrenheit ? '°F' : '°C';
 
   return {
