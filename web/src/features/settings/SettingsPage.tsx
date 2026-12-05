@@ -41,7 +41,7 @@ const sections = [
   },
   {
     id: 'api',
-    label: 'API & Feeds',
+    label: 'Data Feeds',
     description: 'How data is arriving from Rivian.',
     icon: <PulseIcon />,
   },
@@ -54,7 +54,7 @@ const sections = [
   {
     id: 'security',
     label: 'Security',
-    description: 'Your app password and this browser’s session.',
+    description: 'App password, API keys and this browser’s session.',
     icon: <LockIcon />,
   },
   {

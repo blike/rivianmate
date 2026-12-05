@@ -29,8 +29,8 @@ shows them on a web dashboard you can open from any browser.
 | `postgres` container   | Stores everything: drives, charges, state history, settings                        |
 | Your browser           | Shows the dashboard, with live updates pushed from the server                      |
 
-Optional extras read from the same database or sit beside it:
-[Grafana dashboards](./integrations/grafana.md).
+Optional extras read from the same database or sit beside it: the
+[RivianMate API](./integrations/api.md) and [Grafana dashboards](./integrations/grafana.md).
 
 ## Where to start
 

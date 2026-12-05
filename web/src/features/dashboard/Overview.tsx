@@ -61,14 +61,7 @@ export function Overview(props: {
     return () => clearInterval(t);
   }, []);
 
-  // The live session follows Parallax, which reports a charge starting
-  // before vehicle state does.
-  const stateActivity = vehicleActivity(state);
-  const activity =
-    liveSession?.vehicleChargerState?.value === 'charging_active' &&
-    stateActivity?.kind !== 'driving'
-      ? { kind: 'charging' as const, label: 'Charging' }
-      : stateActivity;
+  const activity = vehicleActivity(state, liveSession?.vehicleChargerState?.value);
   const charging = activity?.kind === 'charging';
   const { data: pluggedInAt } = usePluggedInAt(
     props.vehicleId,

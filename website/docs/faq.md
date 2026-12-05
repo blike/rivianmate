@@ -14,7 +14,7 @@ changes that add them won't be accepted.
 
 RivianMate listens to Rivian's live updates rather than polling the vehicle, spaces out its requests
 and backs off when Rivian asks it to. It's designed to stay out of the way of the official app.
-**Settings → API & Feeds** shows exactly what it's doing.
+**Settings → Data Feeds** shows exactly what it's doing.
 
 ### Which vehicles are supported?
 

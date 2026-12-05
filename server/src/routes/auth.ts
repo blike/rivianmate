@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StatusResponse } from '../api-types.js';
 import type { AppContext } from '../context.js';
-import { hashPassword, verifyPassword } from '../crypto.js';
+import { API_KEY_PREFIX, hashPassword, verifyPassword } from '../crypto.js';
 import { appSettings } from '../db/schema.js';
 import { passwordProblem } from '../password-policy.js';
 import { holdLookupsForChoice, lookupChoicePending } from './settings.js';
@@ -12,6 +12,8 @@ export const SESSION_COOKIE = 'rivianmate_session';
 const SESSION_TTL_MS = 30 * 24 * 3600_000;
 
 const PASSWORD_KEY = 'app_password_hash';
+
+export type AuthPrincipal = { method: 'session' } | { method: 'api_key'; keyId: number };
 
 export async function getPasswordHash(ctx: AppContext): Promise<string | null> {
   const rows = await ctx.db.select().from(appSettings).where(eq(appSettings.key, PASSWORD_KEY));
@@ -33,6 +35,25 @@ const changeSchema = z.object({
   currentPassword: z.string().max(MAX_INPUT_LENGTH),
   newPassword: z.string().max(MAX_INPUT_LENGTH),
 });
+
+/**
+ * Authenticates a request via `Authorization: Bearer rmk_…` or the session cookie.
+ * Only a RivianMate key counts as a key attempt, and a bad one fails without
+ * falling back to the cookie. Any other Authorization header, such as the
+ * Basic credentials a browser resends to a proxy using basic auth, is left
+ * alone so the session cookie still signs the browser in.
+ */
+export async function authenticate(
+  ctx: AppContext,
+  request: FastifyRequest,
+): Promise<AuthPrincipal | null> {
+  const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization?.trim() ?? '');
+  if (match?.[1]?.startsWith(API_KEY_PREFIX)) {
+    const key = await ctx.apiKeys.verify(match[1]);
+    return key ? { method: 'api_key', keyId: key.id } : null;
+  }
+  return ctx.crypto.verifySession(request.cookies[SESSION_COOKIE]) ? { method: 'session' } : null;
+}
 
 /** Whether the request carries a live session cookie. */
 export function isAuthed(ctx: AppContext, request: FastifyRequest): boolean {

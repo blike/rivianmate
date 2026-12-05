@@ -1,10 +1,13 @@
 import type {
+  ApiKeyDto,
   BatteryHealthDto,
   BatteryWindowDto,
   ChargeSpanDto,
   ChargingCurvePointDto,
   ChargingSessionDto,
   ConnectResponse,
+  CreateApiKeyInput,
+  CreatedApiKeyDto,
   ChargingCoverageDto,
   DriveCoverageDto,
   DriveDetailDto,
@@ -62,6 +65,9 @@ import type {
 } from '@server/api-types';
 
 export type {
+  ApiKeyDto,
+  CreateApiKeyInput,
+  CreatedApiKeyDto,
   TripActivityKind,
   TripActivityRef,
   TripAssignmentDto,
@@ -171,6 +177,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  apiKeys: () => request<ApiKeyDto[]>('/api/api-keys'),
+  createApiKey: (input: CreateApiKeyInput) =>
+    request<CreatedApiKeyDto>('/api/api-keys', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  revokeApiKey: (id: number) => request<void>(`/api/api-keys/${id}`, { method: 'DELETE' }),
 
   rivianConnect: (email: string, password: string) =>
     request<ConnectResponse>('/api/rivian/connect', {
