@@ -347,6 +347,32 @@ describe('RivianClient', () => {
     });
   });
 
+  // Rivian retired its charging endpoint (chrg/user/graphql) in December 2026: it
+  // answers with a 404 page. The gateway serves the same queries.
+  describe('charging queries', () => {
+    it('lists registered wallboxes from the gateway', async () => {
+      stubFetch((op) =>
+        op === 'CreateCSRFToken'
+          ? csrf()
+          : json({ data: { getRegisteredWallboxes: [{ wallboxId: 'wb-1', name: 'Garage' }] } }),
+      );
+      await expect(newClient().getRegisteredWallboxes()).resolves.toEqual([
+        { wallboxId: 'wb-1', name: 'Garage' },
+      ]);
+      const urls = vi.mocked(fetch).mock.calls.map(([url]) => url);
+      expect(urls.at(-1)).toBe('https://rivian.com/api/gql/gateway/graphql');
+    });
+
+    it('reads completed session summaries from the gateway', async () => {
+      stubFetch((op) =>
+        op === 'CreateCSRFToken' ? csrf() : json({ data: { getCompletedSessionSummaries: null } }),
+      );
+      await expect(newClient().getChargeHistory()).resolves.toEqual([]);
+      const urls = vi.mocked(fetch).mock.calls.map(([url]) => url);
+      expect(urls.at(-1)).toBe('https://rivian.com/api/gql/gateway/graphql');
+    });
+  });
+
   describe('getOrderImageUrls', () => {
     it('keeps the best render of each view, by order', async () => {
       const image = (orderId: string | null, placement: string, design: string) => ({

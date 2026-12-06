@@ -14,7 +14,6 @@ import {
   GET_USER_INFO,
   GET_VEHICLE_DETAILS,
   GET_VEHICLE_IMAGES,
-  GRAPHQL_CHARGING,
   GRAPHQL_GATEWAY,
   GRAPHQL_ORDERS,
   LOGIN,
@@ -470,7 +469,7 @@ export class RivianClient implements RivianApi {
   async getRegisteredWallboxes(): Promise<Wallbox[]> {
     const data = await this.authenticatedRequest<{
       getRegisteredWallboxes: Wallbox[];
-    }>(GRAPHQL_CHARGING, {
+    }>(GRAPHQL_GATEWAY, {
       operationName: 'getRegisteredWallboxes',
       query: GET_REGISTERED_WALLBOXES,
       variables: null,
@@ -509,7 +508,7 @@ export class RivianClient implements RivianApi {
   async getChargeHistory(): Promise<ChargeSessionSummary[]> {
     const data = await this.authenticatedRequest<{
       getCompletedSessionSummaries: ChargeSessionSummary[] | null;
-    }>(GRAPHQL_CHARGING, {
+    }>(GRAPHQL_GATEWAY, {
       operationName: 'getCompletedSessionSummaries',
       query: GET_COMPLETED_SESSION_SUMMARIES,
       variables: null,
