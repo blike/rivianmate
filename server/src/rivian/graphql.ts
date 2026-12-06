@@ -3,7 +3,6 @@
  */
 
 export const GRAPHQL_GATEWAY = 'https://rivian.com/api/gql/gateway/graphql';
-export const GRAPHQL_CHARGING = 'https://rivian.com/api/gql/chrg/user/graphql';
 export const GRAPHQL_WEBSOCKET = 'wss://api.rivian.com/gql-consumer-subscriptions/graphql';
 
 export const APOLLO_CLIENT_NAME = 'com.rivian.ios.consumer-apollo-ios';
