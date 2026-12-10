@@ -1,5 +1,86 @@
 # Changelog
 
+## v0.13.0 — 2026-12-09
+
+This update brings **API keys and a read-only API** for dashboards, home automation and scripts, and
+fixes **charge history and wallbox errors** caused by a change on Rivian's side.
+
+### What's new
+
+#### API keys and a read-only API
+
+- Create API keys under **Settings → Security → API keys**. A key lets a dashboard widget, a home
+  automation tool or a script read from RivianMate without your app password or a browser session.
+- Keys are read-only. Give each one a name and, if you like, an expiry date. You'll see when it was
+  last used, and you can revoke it at any time.
+- Three endpoints accept a key: your vehicles, a vehicle summary (battery, range, odometer,
+  temperatures, tire pressures, locks, location and live charging, in your units or the ones you ask
+  for) and your car's pictures.
+- The API answers from RivianMate's own data. It never contacts Rivian or wakes the car.
+- The new [API guide](https://rivianmate.org/docs/integrations/api) has the setup, every endpoint,
+  and ready-made widgets for Homepage and Glance.
+
+### Improvements
+
+- **Settings → API & Feeds** is now **Settings → Data Feeds**, so it isn't confused with API keys.
+
+### Fixes
+
+#### Charge history and wallbox errors
+
+Since about December 2, Rivian's charging endpoint has answered every request with an error. Because
+of this:
+
+- The logs filled with repeated wallbox errors, even on accounts without a Rivian Wall Charger.
+- Rivian's summaries of your public charging sessions stopped being matched to your charges.
+
+RivianMate now sends these requests to the endpoint Rivian's other services use.
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+Technical details
+
+#### Migrations
+
+- `0023_api_keys` adds the `api_keys` table. Keys are stored as SHA-256 hashes, with a 12-character
+  `rmk_` prefix for display. #128
+
+#### API
+
+- API keys authenticate with `Authorization: Bearer rmk_…` only, and only on `GET`/`HEAD` routes
+  that allow them. Every other `/api/*` route answers `403`. Other `Authorization` headers, such as
+  a reverse proxy's Basic Auth, fall through to the session cookie. #128
+- New: `GET /api/vehicles/:id/summary?units=user|imperial|metric`. `/api/vehicles/:id/state` is
+  unchanged. #128
+- Open to API keys: `GET /api/vehicles`, `GET /api/vehicles/:id/summary` and
+  `GET /api/vehicles/:id/render/:view`. They return Rivian vehicles only; TeslaMate vehicles stay in
+  the web app. #128
+- New (session only): `GET /api/api-keys`, `POST /api/api-keys`, `DELETE /api/api-keys/:id`. Up to
+  50 keys. #128
+- `getRegisteredWallboxes` and `getCompletedSessionSummaries` now go to Rivian's GraphQL gateway
+  instead of `chrg/user/graphql`, which returns 404. #137
+
+#### Dependencies
+
+- Security updates for cross-spawn and minimatch (development tools) and for the documentation site.
+  #138
+
+#### Pull requests
+
+#128 #137 #138
+
+### Thanks
+
+@IronicallyJesus for the API and its documentation, @Miker2k for the charging fix, and @steve28 for
+reporting #136.
+
+**Full Changelog**:
+[https://github.com/blike/rivianmate/compare/v0.12.1...v0.13.0](https://github.com/blike/rivianmate/compare/v0.12.1...v0.13.0)
+
 ## v0.12.1 — 2026-11-30
 
 This update fixes **false 0% battery readings on the R2**, and RivianMate now has **a documentation
