@@ -184,6 +184,8 @@ export interface VehicleSummaryDto {
   cabinTemp: number | null;
   /** Driver climate setpoint in `units.temperature` (°F or °C). */
   targetTemp: number | null;
+  /** Outside air temperature in `units.temperature` (°F or °C); null if the vehicle hasn't reported it. */
+  outsideTemp: number | null;
   /** Tire pressures in `units.pressure` (psi or bar). */
   tirePressures: {
     frontLeft: number | null;
@@ -195,6 +197,8 @@ export interface VehicleSummaryDto {
   locked: boolean | null;
   /** Labels of any open doors, gates, or windows (empty when all closed). */
   openClosures: string[];
+  /** True when Gear Guard is armed; false when disarmed; null if unreported. */
+  gearGuardLocked: boolean | null;
   softwareVersion: string | null;
   updateAvailable: string | null;
   location: { lat: number; lon: number; ts: string } | null;
