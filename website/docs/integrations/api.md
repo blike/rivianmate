@@ -139,6 +139,7 @@ Example response (`200 OK`, `VehicleSummaryDto`):
   "chargingPowerKw": null,
   "cabinTemp": 68,
   "targetTemp": 70.7,
+  "outsideTemp": 50,
   "tirePressures": {
     "frontLeft": 48,
     "frontRight": 48,
@@ -147,6 +148,7 @@ Example response (`200 OK`, `VehicleSummaryDto`):
   },
   "locked": true,
   "openClosures": [],
+  "gearGuardLocked": true,
   "softwareVersion": "2026.10.01",
   "updateAvailable": null,
   "location": { "lat": 40.5142, "lon": -88.9906, "ts": "2026-11-24T20:24:53.464Z" },

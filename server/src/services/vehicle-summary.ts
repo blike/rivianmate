@@ -123,6 +123,8 @@ export function buildVehicleSummary(
       ? availableRaw
       : null;
 
+  const gearGuard = stateString(state, 'gearGuardLocked');
+
   const fix = stateLocation(state);
 
   return {
@@ -155,6 +157,7 @@ export function buildVehicleSummary(
     chargingPowerKw,
     cabinTemp: convertTempC(stateNumber(state, 'cabinClimateInteriorTemperature')),
     targetTemp: convertTempC(stateNumber(state, 'cabinClimateDriverTemperature')),
+    outsideTemp: convertTempC(stateNumber(state, 'cabinClimateExteriorTemperature')),
     tirePressures: {
       frontLeft: convertPressureBar(stateNumber(state, 'tirePressureFrontLeft')),
       frontRight: convertPressureBar(stateNumber(state, 'tirePressureFrontRight')),
@@ -163,6 +166,7 @@ export function buildVehicleSummary(
     },
     locked,
     openClosures,
+    gearGuardLocked: gearGuard === 'locked' ? true : gearGuard === 'unlocked' ? false : null,
     softwareVersion: currentVersion && currentVersion !== '0.0.0' ? currentVersion : null,
     updateAvailable,
     location: fix ? { lat: fix.latitude, lon: fix.longitude, ts: fix.timeStamp } : null,

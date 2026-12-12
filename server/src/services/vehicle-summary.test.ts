@@ -38,6 +38,7 @@ const SAMPLE_STATE: VehicleState = {
   timeToEndOfCharge: v(42.4),
   cabinClimateInteriorTemperature: v(20), // 20°C = 68°F
   cabinClimateDriverTemperature: v(21.5), // 21.5°C = 70.7°F
+  cabinClimateExteriorTemperature: v(10), // 10°C = 50°F
   tirePressureFrontLeft: v(3.31), // 48.0 psi
   tirePressureFrontRight: v(3.31),
   tirePressureRearLeft: v(3.31),
@@ -46,6 +47,7 @@ const SAMPLE_STATE: VehicleState = {
   doorFrontLeftLocked: v('locked'),
   doorFrontRightClosed: v('open'),
   doorFrontRightLocked: v('unlocked'),
+  gearGuardLocked: v('locked'),
   otaCurrentVersion: v('2026.10.01'),
   otaAvailableVersion: v('2026.14.01'),
 };
@@ -98,6 +100,7 @@ describe('buildVehicleSummary', () => {
       chargingPowerKw: 11.4,
       cabinTemp: 68,
       targetTemp: 70.7,
+      outsideTemp: 50,
       tirePressures: {
         frontLeft: 48,
         frontRight: 48,
@@ -106,6 +109,7 @@ describe('buildVehicleSummary', () => {
       },
       locked: false,
       openClosures: ['Passenger door'],
+      gearGuardLocked: true,
       softwareVersion: '2026.10.01',
       updateAvailable: '2026.14.01',
       location: { lat: 40.5142, lon: -88.9906, ts },
@@ -132,6 +136,7 @@ describe('buildVehicleSummary', () => {
       altitude: 250,
       cabinTemp: 20,
       targetTemp: 21.5,
+      outsideTemp: 10,
       tirePressures: {
         frontLeft: 3.31,
         frontRight: 3.31,
@@ -194,6 +199,17 @@ describe('buildVehicleSummary', () => {
     expect(buildVehicleSummary(VEHICLE, {}, { distance: 'mi', temperature: 'F' })).toMatchObject({
       status: 'parked',
       statusLabel: 'Parked',
+    });
+  });
+
+  it('reports Gear Guard as armed, disarmed, or null when unreported', () => {
+    const prefs = { distance: 'mi', temperature: 'F' } as const;
+    expect(
+      buildVehicleSummary(VEHICLE, { gearGuardLocked: v('unlocked') }, prefs).gearGuardLocked,
+    ).toBe(false);
+    expect(buildVehicleSummary(VEHICLE, {}, prefs)).toMatchObject({
+      gearGuardLocked: null,
+      outsideTemp: null,
     });
   });
 
