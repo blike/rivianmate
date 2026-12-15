@@ -1,5 +1,6 @@
 import { parse } from 'csv-parse';
 import { createReadStream } from 'node:fs';
+import { isPosition } from '../../geo.js';
 import type { VehicleState } from '../../rivian/types.js';
 import { type LocalTime, TimeZoneClock } from '../imports/time-zone.js';
 
@@ -117,11 +118,6 @@ function parseTires(cell: string | undefined): (number | null)[] {
   });
 }
 
-function coordinate(cell: string | undefined, limit: number): number | null {
-  const n = num(cell);
-  return n != null && Math.abs(n) <= limit ? n : null;
-}
-
 /** One row of an export, in RivianMate's units; null without a readable id and date. */
 export function parseRow(cells: Record<string, string>): ElectraFiRow | null {
   const dataId = num(cells['data_id']);
@@ -129,8 +125,10 @@ export function parseRow(cells: Record<string, string>): ElectraFiRow | null {
   if (dataId == null || !local) return null;
   const chargeNumber = num(cells['chargeNumber']);
   const charging = text(cells['charging_state']);
-  const lat = coordinate(cells['latitude'], 90);
-  const lon = coordinate(cells['longitude'], 180);
+  const lat = num(cells['latitude']);
+  const lon = num(cells['longitude']);
+  // As live: 0,0 is a row without a fix, not a place.
+  const located = isPosition(lat, lon);
   const vehicleState = text(cells['state']);
   return {
     dataId,
@@ -143,8 +141,8 @@ export function parseRow(cells: Record<string, string>): ElectraFiRow | null {
     rangeKm: round(times(num(cells['battery_range']), KM_PER_MILE), 3),
     capacityKwh: num(cells['backseat_token']),
     tires: parseTires(cells['id_s']),
-    lat: lat != null && lon != null ? lat : null,
-    lon: lat != null && lon != null ? lon : null,
+    lat: located ? lat : null,
+    lon: located ? lon : null,
     altitudeM: num(cells['elevation']),
     cabinC: num(cells['inside_temp']),
     chargeLimit: num(cells['charge_limit_soc']),

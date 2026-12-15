@@ -62,6 +62,28 @@ describe('Roamer records', () => {
     ).toEqual({ lat: 33.1, lon: -117.2, speedKmh: 36, altitudeM: 50, bearing: 90 });
     expect(fixOf({ latitude: 133, longitude: -117.2 })).toBeNull();
     expect(fixOf({ speed: 3 })).toBeNull();
+    expect(fixOf({ latitude: 0, longitude: 0, speed: 3 })).toBeNull();
+    expect(fixOf({ latitude: 0, longitude: 20 })).toMatchObject({ lat: 0, lon: 20 });
+  });
+
+  it('takes 0,0 as no position for a drive or a charge, keeping the rest', () => {
+    const times = { started_at: '2026-11-01T18:51:53', ended_at: '2026-11-01T19:02:19' };
+    const drive = driveOf({
+      ...times,
+      start_latitude: 10,
+      start_longitude: 20,
+      end_latitude: 0,
+      end_longitude: 0,
+      end_battery_level: 69,
+    })!;
+    expect(drive.start).toMatchObject({ lat: 10, lon: 20 });
+    expect(drive.end).toMatchObject({ lat: null, lon: null, battery: 69 });
+    expect(chargeOf({ ...times, latitude: 10, longitude: 20 })).toMatchObject({ lat: 10, lon: 20 });
+    expect(chargeOf({ ...times, latitude: 0, longitude: 0, end_battery_level: 80 })).toMatchObject({
+      lat: null,
+      lon: null,
+      endSoc: 80,
+    });
   });
 
   it('takes drives in RivianMate’s units, leaving out corrupted ones', () => {
@@ -154,6 +176,7 @@ describe('Roamer places and navigation', () => {
       ratePerKwh: null,
     });
     expect(placeOf({ name: '', latitude: 1, longitude: 1 }, false)).toBeNull();
+    expect(placeOf({ name: 'Nowhere', latitude: 0, longitude: 0 }, false)).toBeNull();
   });
 
   it('reads a navigation metric as where it was headed, or nowhere', () => {
@@ -168,6 +191,15 @@ describe('Roamer places and navigation', () => {
     ).toEqual({ at: at('2026-11-01T18:53:43Z'), to: { name: 'Beach', lat: 32.7, lon: -117.1 } });
     expect(
       navigationOf({ observed_at: '2026-11-01T18:53:43+00:00', navigation_active: false })!.to,
+    ).toBeNull();
+    expect(
+      navigationOf({
+        observed_at: '2026-11-01T18:53:43+00:00',
+        navigation_active: true,
+        destination_name: 'Nowhere',
+        destination_latitude: 0,
+        destination_longitude: 0,
+      })!.to,
     ).toBeNull();
   });
 

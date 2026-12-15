@@ -72,6 +72,18 @@ describe('parsing', () => {
     expect(rowState(row, 0)).toEqual({});
   });
 
+  it('takes 0,0 as no position, keeping the rest of the row', () => {
+    const at = (latitude: string | number, longitude: string | number) =>
+      parseRow(cells({ ...awake('2026-10-30 12:00:00'), data_id: 1, latitude, longitude }))!;
+    expect(at(0, 0)).toMatchObject({ lat: null, lon: null, battery: 60, mileageM: 1609344 });
+    expect(at('0.0', '0.0')).toMatchObject({ lat: null, lon: null });
+    expect(at(10, '')).toMatchObject({ lat: null, lon: null });
+    expect(at(91, 20)).toMatchObject({ lat: null, lon: null });
+    // On the equator or the prime meridian, but not both.
+    expect(at(0, 20)).toMatchObject({ lat: 0, lon: 20 });
+    expect(at(10, 0)).toMatchObject({ lat: 10, lon: 0 });
+  });
+
   it('says whether the vehicle was asleep, awake or under way', () => {
     const power = (state: string, shift_state = '') =>
       rowState(parseRow(cells({ data_id: 1, Date: '2026-10-30 12:00:00', state, shift_state }))!, 0)
@@ -225,6 +237,30 @@ describe('finding drives', () => {
       awake('2026-10-30 10:31:00', { odometer: 5 }),
     ]);
     expect(drives.map((d) => d.driverName)).toEqual(['Laura V.', null]);
+  });
+
+  it("doesn't end a drive at 0,0 when its last rows have no fix", async () => {
+    const rows = driveRows();
+    const { drives } = await scanOf([
+      ...rows.slice(0, 4),
+      ...rows.slice(4).map((row) => ({ ...row, latitude: 0, longitude: 0 })),
+    ]);
+    expect(drives).toHaveLength(1);
+    expect(drives[0]!.end).toMatchObject({ battery: 57.2, rangeKm: 307, lat: null, lon: null });
+    expect(drives[0]!.distanceKm).toBeCloseTo(5.857, 3);
+  });
+
+  it("doesn't measure a drive by way of 0,0", async () => {
+    const moving = (date: string, latitude: number, longitude: number) =>
+      awake(date, { shift_state: 'D', latitude, longitude });
+    // The odometer stands still, so the distance comes from the fixes.
+    const { drives } = await scanOf([
+      moving('2026-10-30 10:00:00', 10, 20),
+      moving('2026-10-30 10:01:00', 0, 0),
+      moving('2026-10-30 10:02:00', 10.01, 20),
+    ]);
+    expect(drives).toHaveLength(1);
+    expect(drives[0]!.distanceKm).toBeCloseTo(1.112, 2);
   });
 
   it('ignores asleep rows and ends a drive open at the last row', async () => {
