@@ -25,8 +25,8 @@ import {
   tripLines,
 } from './history';
 import {
-  DEFAULT_RANGE,
   isAllTime,
+  loadRange,
   prefetchRanges,
   PREFETCH_FRESH_MS,
   refreshOf,
@@ -34,6 +34,7 @@ import {
   type RangeLabel,
   RANGES,
   rangeOf,
+  saveRange,
 } from './options';
 import { PlacesPanel } from './PlacesPanel';
 import { RhythmPanel } from './RhythmPanel';
@@ -71,8 +72,12 @@ const locationsQuery = (vehicleId: string, range: Range, w: Window) =>
   });
 
 export function HistoryPage(props: { vehicleId: string }) {
-  const [rangeLabel, setRangeLabel] = useState<RangeLabel>(DEFAULT_RANGE);
+  const [rangeLabel, setRangeLabel] = useState<RangeLabel>(loadRange);
   const range = rangeOf(rangeLabel);
+  const pickRange = (label: RangeLabel) => {
+    setRangeLabel(label);
+    saveRange(label);
+  };
   const coverageResult = useDriveCoverage(props.vehicleId);
   const { data: coverage } = coverageResult;
   // All time has no fixed length: it runs from the first drive recorded.
@@ -239,7 +244,7 @@ export function HistoryPage(props: { vehicleId: string }) {
               value={rangeLabel}
               options={RANGES.map((r) => ({ value: r.label, label: r.title }))}
               widthOf={RANGES.map((r) => r.title)}
-              onChange={setRangeLabel}
+              onChange={pickRange}
             />
           </div>
         }
