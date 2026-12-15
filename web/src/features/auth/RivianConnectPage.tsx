@@ -53,13 +53,9 @@ export function RivianConnectPage(props: {
   if (step === 'otp') {
     return (
       <AuthCard
-        title="Check your email"
-        subtitle={
-          <>
-            Enter the 6-digit code Rivian sent to{' '}
-            <span className="font-medium text-(--text-primary)">{email}</span>.
-          </>
-        }
+        // Rivian's login response doesn't say where this account's codes come from.
+        title="Enter your verification code"
+        subtitle="Enter the 6-digit code from your authenticator app, or the one Rivian sent you."
         step={props.setup ? { current: 3, total: 4 } : undefined}
         error={error}
         busy={busy}
@@ -68,7 +64,7 @@ export function RivianConnectPage(props: {
         onSubmit={() => verify(code)}
         footer={
           <p className="text-center text-xs text-(--text-muted)">
-            Didn't get a code?{' '}
+            Code not working?{' '}
             <button
               type="button"
               onClick={() => {
