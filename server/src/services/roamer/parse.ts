@@ -1,3 +1,4 @@
+import { isPosition } from '../../geo.js';
 import type { VehicleState } from '../../rivian/types.js';
 import { DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M } from '../locations.js';
 import type {
@@ -104,15 +105,20 @@ export function metricState(record: RoamerRecord, at: number): VehicleState {
   return state;
 }
 
+/** The position in a record's columns, or null without a usable one; as live, 0,0 isn't one. */
+function positionOf(record: RoamerRecord, prefix = ''): { lat: number; lon: number } | null {
+  const lat = num(record[`${prefix}latitude`]);
+  const lon = num(record[`${prefix}longitude`]);
+  return lat != null && lon != null && isPosition(lat, lon) ? { lat, lon } : null;
+}
+
 /** A location metric's fix, or null without a usable position. */
 export function fixOf(record: RoamerRecord): Fix | null {
-  const lat = num(record['latitude']);
-  const lon = num(record['longitude']);
-  if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const position = positionOf(record);
+  if (!position) return null;
   const speed = num(record['speed']);
   return {
-    lat,
-    lon,
+    ...position,
     speedKmh: round(speed == null ? null : speed * MPS_TO_KMH, 2),
     altitudeM: num(record['altitude']),
     bearing: num(record['bearing']),
@@ -124,6 +130,8 @@ export function driveOf(record: RoamerRecord): DriveSegment | null {
   const startedAt = instant(record['started_at']);
   const endedAt = instant(record['ended_at']);
   if (record['is_corrupted'] === true || startedAt == null || endedAt == null) return null;
+  const start = positionOf(record, 'start_');
+  const end = positionOf(record, 'end_');
   const odometerM = (column: string) => {
     const km = num(record[column]);
     return km == null ? null : Math.round(km * 1000);
@@ -135,15 +143,15 @@ export function driveOf(record: RoamerRecord): DriveSegment | null {
       mileageM: odometerM('start_odometer'),
       battery: num(record['start_battery_level']),
       rangeKm: num(record['start_range']),
-      lat: num(record['start_latitude']),
-      lon: num(record['start_longitude']),
+      lat: start?.lat ?? null,
+      lon: start?.lon ?? null,
     },
     end: {
       mileageM: odometerM('end_odometer'),
       battery: num(record['end_battery_level']),
       rangeKm: num(record['end_range']),
-      lat: num(record['end_latitude']),
-      lon: num(record['end_longitude']),
+      lat: end?.lat ?? null,
+      lon: end?.lon ?? null,
     },
     // Not kept with the session: read from the metrics at its start.
     batteryCapacityKwh: null,
@@ -175,6 +183,7 @@ export function chargeOf(record: RoamerRecord): ChargeSegment | null {
   const startedAt = instant(record['started_at']);
   const endedAt = instant(record['ended_at']);
   if (record['is_corrupted'] === true || startedAt == null || endedAt == null) return null;
+  const position = positionOf(record);
   const minutes = num(record['duration_minutes']);
   return {
     startedAt,
@@ -190,8 +199,8 @@ export function chargeOf(record: RoamerRecord): ChargeSegment | null {
     rangeAddedKm: round(num(record['kilometers_added']), 3),
     avgPowerKw: round(num(record['average_power_kw']), 2),
     maxPowerKw: round(num(record['max_power_kw']), 2),
-    lat: num(record['latitude']),
-    lon: num(record['longitude']),
+    lat: position?.lat ?? null,
+    lon: position?.lon ?? null,
     curve: [],
   };
 }
@@ -204,17 +213,13 @@ export function chargingPower(record: RoamerRecord): number | null {
 /** A saved place; `home` is whether Roamer's Home favourite points at it. */
 export function placeOf(record: RoamerRecord, home: boolean): ImportPlace | null {
   const name = text(record['name'])?.trim();
-  const lat = num(record['latitude']);
-  const lon = num(record['longitude']);
-  if (!name || lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-    return null;
-  }
+  const position = positionOf(record);
+  if (!name || !position) return null;
   const radius = num(record['radius_meters']) ?? DEFAULT_RADIUS_M;
   const cents = num(record['price_per_kwh_minor']);
   return {
     name,
-    lat,
-    lon,
+    ...position,
     radiusM: Math.round(Math.min(MAX_RADIUS_M, Math.max(MIN_RADIUS_M, radius))),
     isHome: home,
     ratePerKwh: cents == null ? null : cents / 100,
@@ -226,11 +231,9 @@ export function navigationOf(record: RoamerRecord): { at: number; to: Destinatio
   const at = instant(record['observed_at']);
   if (at == null) return null;
   const name = text(record['destination_name']);
-  const lat = num(record['destination_latitude']);
-  const lon = num(record['destination_longitude']);
-  const navigating =
-    record['navigation_active'] === true && name != null && lat != null && lon != null;
-  return { at, to: navigating ? { name: name!, lat: lat!, lon: lon! } : null };
+  const position = positionOf(record, 'destination_');
+  const navigating = record['navigation_active'] === true && name != null && position != null;
+  return { at, to: navigating ? { name, ...position } : null };
 }
 
 /**
