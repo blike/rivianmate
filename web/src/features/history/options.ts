@@ -18,11 +18,31 @@ export const RANGES = [
 export type Range = (typeof RANGES)[number];
 export type RangeLabel = Range['label'];
 
-/** What the page opens on. */
+/** What the page opens on until a period is picked. */
 export const DEFAULT_RANGE: RangeLabel = '7d';
 
 export const rangeOf = (label: RangeLabel): Range =>
   RANGES.find((r) => r.label === label) ?? RANGES[1];
+
+const RANGE_KEY = 'rivianmate.historyRange';
+
+/** The period last picked in this browser, or the default without a usable one. */
+export function loadRange(): RangeLabel {
+  try {
+    const saved = localStorage.getItem(RANGE_KEY);
+    return RANGES.find((r) => r.label === saved)?.label ?? DEFAULT_RANGE;
+  } catch {
+    return DEFAULT_RANGE;
+  }
+}
+
+export function saveRange(label: RangeLabel): void {
+  try {
+    localStorage.setItem(RANGE_KEY, label);
+  } catch {
+    // Only a convenience: the page would open on the default again.
+  }
+}
 
 /** Whether a period has no fixed length, running from the first record instead. */
 export const isAllTime = (range: Range): boolean => !Number.isFinite(range.hours);
