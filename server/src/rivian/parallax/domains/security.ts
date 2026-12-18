@@ -1,5 +1,5 @@
-/** `security.*`: the alarm, Gear Guard video and immobilizer; probes, nothing reads them yet. */
-import { defineRvm } from '../define.js';
+/** `security.*`: Gear Guard video, as legacy gearGuardVideoStatus; the alarm and immobilizer are probes. */
+import { defineRvm, fieldsOrEmpty, readings, stampReadings } from '../define.js';
 
 export const alarm = defineRvm({
   rvm: 'security.alarm.state',
@@ -10,8 +10,23 @@ export const alarm = defineRvm({
   },
 });
 
+/** Legacy gearGuardVideoStatus: Engaged is armed, locked and watching. Faulted has no legacy value. */
+const GEAR_GUARD_VIDEO: Record<number, string> = {
+  1: 'Disabled',
+  2: 'Enabled',
+  3: 'Engaged',
+  4: 'Faulted',
+};
+
+/** `security.video_monitoring.state`: 1 status, as legacy gearGuardVideoStatus. */
 export const gearGuardVideo = defineRvm({
   rvm: 'security.video_monitoring.state',
+  decode: (payload) =>
+    readings((put) =>
+      put('gearGuardVideoStatus', GEAR_GUARD_VIDEO[fieldsOrEmpty(payload)?.int(1) ?? 0]),
+    ),
+  toState: stampReadings,
+  stateKeys: ['gearGuardVideoStatus'],
   store: true,
   fieldNames: {
     '1': 'Gear Guard video (1 disabled, 2 enabled, 3 recording, while locked, 4 faulted)',

@@ -46,6 +46,7 @@ const SAMPLE_STATE: VehicleState = {
   doorFrontLeftLocked: v('locked'),
   doorFrontRightClosed: v('open'),
   doorFrontRightLocked: v('unlocked'),
+  gearGuardVideoStatus: v('Engaged'),
   otaCurrentVersion: v('2026.10.01'),
   otaAvailableVersion: v('2026.14.01'),
 };
@@ -106,6 +107,7 @@ describe('buildVehicleSummary', () => {
       },
       locked: false,
       openClosures: ['Passenger door'],
+      gearGuard: 'armed',
       softwareVersion: '2026.10.01',
       updateAvailable: '2026.14.01',
       location: { lat: 40.5142, lon: -88.9906, ts },
@@ -195,6 +197,18 @@ describe('buildVehicleSummary', () => {
       status: 'parked',
       statusLabel: 'Parked',
     });
+  });
+
+  it('reports Gear Guard as armed, standby, or off from its video status', () => {
+    const prefs = { distance: 'mi', temperature: 'F' } as const;
+    const gearGuard = (status?: string) =>
+      buildVehicleSummary(VEHICLE, status ? { gearGuardVideoStatus: v(status) } : {}, prefs)
+        .gearGuard;
+    expect(gearGuard('Engaged')).toBe('armed');
+    expect(gearGuard('Enabled')).toBe('standby');
+    expect(gearGuard('Disabled')).toBe('off');
+    expect(gearGuard('Faulted')).toBeNull();
+    expect(gearGuard()).toBeNull();
   });
 
   it('reads charging as the dashboard does: from chargerStatus or the live session', () => {

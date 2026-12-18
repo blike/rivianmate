@@ -1492,6 +1492,25 @@ describe('legacy fields from Parallax', () => {
     expect(vehicleStateFromParallax('ota.deployment.state', maps, TS)).toBeNull();
   });
 
+  it('reads Gear Guard video as legacy gearGuardVideoStatus', () => {
+    const rvm = 'security.video_monitoring.state';
+    // As sent: 1 status, 2 mode, 3 terms.
+    const status = (n: number) => b64([...int(1, n), ...int(2, 1), ...int(3, 2)]);
+    expect(vehicleStateFromParallax(rvm, status(1), TS)).toEqual(
+      stamped({ gearGuardVideoStatus: 'Disabled' }),
+    );
+    expect(vehicleStateFromParallax(rvm, status(2), TS)).toEqual(
+      stamped({ gearGuardVideoStatus: 'Enabled' }),
+    );
+    expect(vehicleStateFromParallax(rvm, status(3), TS)).toEqual(
+      stamped({ gearGuardVideoStatus: 'Engaged' }),
+    );
+    expect(vehicleStateFromParallax(rvm, status(4), TS)).toEqual(
+      stamped({ gearGuardVideoStatus: 'Faulted' }),
+    );
+    expect(vehicleStateFromParallax(rvm, b64(int(2, 1)), TS)).toBeNull();
+  });
+
   it('reads drive mode, washer fluid and brake fluid', () => {
     expect(vehicleStateFromParallax('dynamics.vehicle.drive_mode', b64(int(1, 2)), TS)).toEqual(
       stamped({ driveMode: 'everyday' }),

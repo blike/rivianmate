@@ -5,6 +5,7 @@ import {
   chargePortLabel,
   climateRunning,
   coldRangeNote,
+  gearGuardLabel,
   powerOutputVerdict,
   preconditioningCause,
   preconditioningLabel,
@@ -102,6 +103,14 @@ describe('dashboard warning labels', () => {
     // As Parallax sends it while it's fine.
     expect(brakeFluidLabel(state({ brakeFluidLow: 'false' }))).toBe('Normal');
     expect(brakeFluidLabel(state({ brakeFluidLow: 'true' }))).toBe('Low');
+  });
+
+  it('reads Gear Guard as armed, standby or off', () => {
+    expect(gearGuardLabel(state({ gearGuardVideoStatus: 'Engaged' }))).toBe('Armed');
+    expect(gearGuardLabel(state({ gearGuardVideoStatus: 'Enabled' }))).toBe('Standby');
+    expect(gearGuardLabel(state({ gearGuardVideoStatus: 'Disabled' }))).toBe('Off');
+    expect(gearGuardLabel(state({ gearGuardVideoStatus: 'Faulted' }))).toBe('Faulted');
+    expect(gearGuardLabel(undefined)).toBe('—');
   });
 
   it('reads 12V battery health as words', () => {
