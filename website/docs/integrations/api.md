@@ -147,6 +147,7 @@ Example response (`200 OK`, `VehicleSummaryDto`):
   },
   "locked": true,
   "openClosures": [],
+  "gearGuard": "armed",
   "softwareVersion": "2026.10.01",
   "updateAvailable": null,
   "location": { "lat": 40.5142, "lon": -88.9906, "ts": "2026-11-24T20:24:53.464Z" },

@@ -7,9 +7,15 @@ import { LoadingScope } from '../../components/LoadingState';
 import { PageHeader, SectionRule } from '../../components/PageHeader';
 import { Panel, Row } from '../../components/Panel';
 import { ParkedEnergyPanel } from '../../components/ParkedEnergyPanel';
+import { vehicleBody } from '../../lib/closures';
 import { showOptional } from '../../lib/fieldSources';
 import { sv, titleCase } from '../../lib/state';
-import { brakeFluidLabel, chargePortLabel, twelveVoltLabel } from '../../lib/vehicleStatus';
+import {
+  brakeFluidLabel,
+  chargePortLabel,
+  gearGuardLabel,
+  twelveVoltLabel,
+} from '../../lib/vehicleStatus';
 import { ClimatePanel } from './ClimatePanel';
 import { ConnectivityRows } from './ConnectivityPanel';
 import { Overview } from './Overview';
@@ -127,9 +133,17 @@ export function DashboardPage(props: {
                       {showOptional(state, 'driveMode') && (
                         <Row label="Drive mode" value={titleCase(sv(state, 'driveMode'))} />
                       )}
-                      {showOptional(state, 'gearGuardLocked') && (
-                        <Row label="Gear Guard" value={titleCase(sv(state, 'gearGuardLocked'))} />
+                      {showOptional(state, 'gearGuardVideoStatus') && (
+                        <Row label="Gear Guard" value={gearGuardLabel(state)} />
                       )}
+                      {/* Only the R1T has the cable, in its gear tunnel. */}
+                      {vehicleBody(v?.model) === 'truck' &&
+                        showOptional(state, 'gearGuardLocked') && (
+                          <Row
+                            label="Gear Guard cable"
+                            value={titleCase(sv(state, 'gearGuardLocked'))}
+                          />
+                        )}
                     </dl>
                   </Panel>
                 )}

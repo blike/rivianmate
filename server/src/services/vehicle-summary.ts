@@ -9,6 +9,13 @@ import { unitConversions } from '../units.js';
 import { securityStatus, vehicleActivity } from '../vehicle-activity.js';
 import { NAV_COVERS_MS, stateLocation, stateNumber, stateString } from './state-utils.js';
 
+/** gearGuardVideoStatus: Engaged once locked, Enabled while unlocked, Disabled when off. */
+const GEAR_GUARD: Record<string, VehicleSummaryDto['gearGuard']> = {
+  engaged: 'armed',
+  enabled: 'standby',
+  disabled: 'off',
+};
+
 export interface SummaryVehicleMeta {
   id: string;
   vin: string;
@@ -163,6 +170,7 @@ export function buildVehicleSummary(
     },
     locked,
     openClosures,
+    gearGuard: GEAR_GUARD[stateString(state, 'gearGuardVideoStatus')?.toLowerCase() ?? ''] ?? null,
     softwareVersion: currentVersion && currentVersion !== '0.0.0' ? currentVersion : null,
     updateAvailable,
     location: fix ? { lat: fix.latitude, lon: fix.longitude, ts: fix.timeStamp } : null,

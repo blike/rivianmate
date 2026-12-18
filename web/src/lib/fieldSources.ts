@@ -12,6 +12,7 @@ export const OPTIONAL_FIELDS = [
   'brakeFluidLow',
   'driveMode',
   'gearGuardLocked',
+  'gearGuardVideoStatus',
   'wiperFluidState',
 ] as const;
 

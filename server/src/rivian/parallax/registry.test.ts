@@ -47,7 +47,6 @@ describe('Parallax registry', () => {
         'body.windows.states',
         'body.trailer.state',
         'security.alarm.state',
-        'security.video_monitoring.state',
         'security.access.immobilizer_state',
         'departure.schedule.schedule',
       ]),
@@ -159,6 +158,7 @@ describe('Parallax registry', () => {
         'closureGloveBoxLocked',
         'gearGuardLocked',
         'closureTonneauLocked',
+        'gearGuardVideoStatus',
       ]),
     );
   });

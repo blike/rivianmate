@@ -195,6 +195,12 @@ export interface VehicleSummaryDto {
   locked: boolean | null;
   /** Labels of any open doors, gates, or windows (empty when all closed). */
   openClosures: string[];
+  /**
+   * Gear Guard, from its video monitoring status: `armed` when locked and
+   * watching, `standby` when on but unlocked, `off` when turned off; null if
+   * unreported.
+   */
+  gearGuard: 'armed' | 'standby' | 'off' | null;
   softwareVersion: string | null;
   updateAvailable: string | null;
   location: { lat: number; lon: number; ts: string } | null;

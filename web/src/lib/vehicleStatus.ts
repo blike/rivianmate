@@ -3,6 +3,20 @@ import { securityStatus, vehicleActivity as sharedActivity } from '@server/vehic
 import { reportsBrakeFluid } from './fieldSources';
 import { sv, titleCase } from './state';
 
+/** Gear Guard video status in the summary API's words. */
+const GEAR_GUARD_LABELS: Record<string, string> = {
+  engaged: 'Armed',
+  enabled: 'Standby',
+  disabled: 'Off',
+};
+
+/** Gear Guard: armed once locked, standby while on but unlocked, or off. */
+export function gearGuardLabel(state: VehicleState | undefined): string {
+  const value = sv(state, 'gearGuardVideoStatus');
+  if (value == null) return '—';
+  return GEAR_GUARD_LABELS[value.toLowerCase()] ?? titleCase(value);
+}
+
 /** No reading from a vehicle with the sensors is an absent warning, not a missing level. */
 export function brakeFluidLabel(state: VehicleState | undefined): string {
   if (!state || !reportsBrakeFluid(state)) return 'Unknown';
