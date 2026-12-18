@@ -64,7 +64,6 @@ export function RivianConnectPage(props: {
         onSubmit={() => verify(code)}
         footer={
           <p className="text-center text-xs text-(--text-muted)">
-            Code not working?{' '}
             <button
               type="button"
               onClick={() => {
