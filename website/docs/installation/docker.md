@@ -106,7 +106,8 @@ docker compose logs -f rivianmate
 Open `http://localhost:4000`, or `http://<server-ip>:4000` from another machine. The setup wizard:
 
 1. Creates the RivianMate password (at least 12 characters),
-2. Signs in to your Rivian account and asks for the verification code Rivian sends.
+2. Signs in to your Rivian account and asks for the verification code, from your authenticator app
+   or sent by Rivian.
 3. Asks which outside lookups to allow (addresses and weather; see
    [Privacy & security](../privacy-security.md)),
 
