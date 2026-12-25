@@ -426,6 +426,30 @@
                 "value": 1
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[mph\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "velocitymph"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[km/h\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "velocitykmh"
+              }
+            ]
           }
         ]
       },
@@ -449,13 +473,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT id AS \"Drive ID\", started_at AS \"Started\", ended_at AS \"Ended\", ROUND(EXTRACT(EPOCH FROM (COALESCE(ended_at, now()) - started_at))/60.0) AS \"Duration (min)\", COALESCE((SELECT sl.name FROM saved_locations sl WHERE start_lat IS NOT NULL AND start_lon IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - start_lon) / 2), 2))) <= sl.radius_m / 1000.0 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - start_lon) / 2), 2))) / (sl.radius_m / 1000.0), sl.id DESC LIMIT 1), CASE WHEN EXISTS (SELECT 1 FROM wallboxes w WHERE start_lat IS NOT NULL AND w.latitude IS NOT NULL AND w.longitude IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(w.latitude - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(w.latitude)) * POWER(SIN(RADIANS(w.longitude - start_lon) / 2), 2))) <= 0.15) THEN 'Home' END, start_place) AS \"From\", COALESCE((SELECT sl.name FROM saved_locations sl WHERE end_lat IS NOT NULL AND end_lon IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - end_lon) / 2), 2))) <= sl.radius_m / 1000.0 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - end_lon) / 2), 2))) / (sl.radius_m / 1000.0), sl.id DESC LIMIT 1), CASE WHEN EXISTS (SELECT 1 FROM wallboxes w WHERE end_lat IS NOT NULL AND w.latitude IS NOT NULL AND w.longitude IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(w.latitude - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(w.latitude)) * POWER(SIN(RADIANS(w.longitude - end_lon) / 2), 2))) <= 0.15) THEN 'Home' END, end_place) AS \"To\", CASE WHEN drives.drive_mode IS NULL THEN NULL ELSE (SELECT string_agg(CASE m.mode WHEN 'everyday' THEN 'All-Purpose' WHEN 'distance' THEN 'Conserve' WHEN 'sport' THEN 'Sport' WHEN 'off_road_snow_ice' THEN 'Snow' WHEN 'towing' THEN 'Towing' WHEN 'winter' THEN 'Winter' ELSE initcap(replace(m.mode, '_', ' ')) END, ' → ' ORDER BY m.at) FROM (SELECT p.at, p.mode, LAG(p.mode) OVER (ORDER BY p.at) AS prev FROM (SELECT drives.started_at AS at, drives.drive_mode AS mode UNION ALL SELECT c.at, c.value FROM state_changes c JOIN state_fields f ON f.id = c.field_id AND f.name = 'driveMode' JOIN vehicles v ON v.seq = c.vehicle_seq AND v.id = drives.vehicle_id WHERE c.value IS NOT NULL AND c.at > drives.started_at AND c.at < COALESCE(drives.ended_at, now())) p) m WHERE m.prev IS DISTINCT FROM m.mode) END AS \"Mode\", (SELECT dn.name FROM (SELECT id, COALESCE(NULLIF(trim(name), ''), NULLIF(trim(reported_name), ''), 'Driver ' || row_number() OVER (ORDER BY created_at, id)) AS name FROM drivers WHERE vehicle_id = drives.vehicle_id) dn WHERE dn.id = drives.driver_id) AS \"Driver\", distance_km*(CASE WHEN '${dist}' = 'km' THEN 1 ELSE 0.621371 END) AS \"Distance [${dist}]\", (CASE WHEN ((start_battery - end_battery) * battery_capacity_kwh / 100) > 0 AND (distance_km) > 0 THEN CASE WHEN '${dist}' = 'km' THEN ((start_battery - end_battery) * battery_capacity_kwh / 100) * 100 / (distance_km) ELSE (distance_km) * 0.621371 / ((start_battery - end_battery) * battery_capacity_kwh / 100) END END) AS \"Efficiency [${eff_u}]\", ROUND((elevation_gain_m*(CASE WHEN '${dist}' = 'km' THEN 1 ELSE 3.28084 END))::numeric) AS \"Climb [${elev_u}]\", start_battery AS \"Start Batt %\", end_battery AS \"End Batt %\", ROUND((start_battery-end_battery)::numeric, 1) AS \"Batt Used %\" FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND (distance_km IS NULL OR distance_km >= 0.1) ORDER BY started_at DESC",
+          "rawSql": "SELECT id AS \"Drive ID\", started_at AS \"Started\", ended_at AS \"Ended\", ROUND(EXTRACT(EPOCH FROM (COALESCE(ended_at, now()) - started_at))/60.0) AS \"Duration (min)\", COALESCE((SELECT sl.name FROM saved_locations sl WHERE start_lat IS NOT NULL AND start_lon IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - start_lon) / 2), 2))) <= sl.radius_m / 1000.0 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - start_lon) / 2), 2))) / (sl.radius_m / 1000.0), sl.id DESC LIMIT 1), CASE WHEN EXISTS (SELECT 1 FROM wallboxes w WHERE start_lat IS NOT NULL AND w.latitude IS NOT NULL AND w.longitude IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(w.latitude - start_lat) / 2), 2) + COS(RADIANS(start_lat)) * COS(RADIANS(w.latitude)) * POWER(SIN(RADIANS(w.longitude - start_lon) / 2), 2))) <= 0.15) THEN 'Home' END, (SELECT n.name FROM (SELECT v.id, v.end_lat AS lat, v.end_lon AS lon, CASE WHEN v.destination_name ~ '\\[.+\\]\\s*$' THEN concat_ws(' · ', trim(substring(v.destination_name FROM '\\[(.+)\\]\\s*$')), NULLIF(trim(split_part(substring(v.destination_name FROM '^([^[]*)'), ',', 1)), '')) ELSE trim(v.destination_name) END AS name FROM drives v WHERE v.ended_at IS NOT NULL AND trim(v.destination_name) <> '' AND v.destination_name !~ '^\\s*[0-9]' AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(v.destination_lat - v.end_lat) / 2), 2) + COS(RADIANS(v.end_lat)) * COS(RADIANS(v.destination_lat)) * POWER(SIN(RADIANS(v.destination_lon - v.end_lon) / 2), 2))) <= CASE WHEN v.end_place ~ '^\\s*[0-9]' THEN 0.5 ELSE 2.5 END) n WHERE 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(n.lat - drives.start_lat) / 2), 2) + COS(RADIANS(drives.start_lat)) * COS(RADIANS(n.lat)) * POWER(SIN(RADIANS(n.lon - drives.start_lon) / 2), 2))) <= 0.15 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(n.lat - drives.start_lat) / 2), 2) + COS(RADIANS(drives.start_lat)) * COS(RADIANS(n.lat)) * POWER(SIN(RADIANS(n.lon - drives.start_lon) / 2), 2))), n.id DESC LIMIT 1), start_place) AS \"From\", COALESCE((SELECT sl.name FROM saved_locations sl WHERE end_lat IS NOT NULL AND end_lon IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - end_lon) / 2), 2))) <= sl.radius_m / 1000.0 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(sl.lat - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(sl.lat)) * POWER(SIN(RADIANS(sl.lon - end_lon) / 2), 2))) / (sl.radius_m / 1000.0), sl.id DESC LIMIT 1), CASE WHEN EXISTS (SELECT 1 FROM wallboxes w WHERE end_lat IS NOT NULL AND w.latitude IS NOT NULL AND w.longitude IS NOT NULL AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(w.latitude - end_lat) / 2), 2) + COS(RADIANS(end_lat)) * COS(RADIANS(w.latitude)) * POWER(SIN(RADIANS(w.longitude - end_lon) / 2), 2))) <= 0.15) THEN 'Home' END, (SELECT n.name FROM (SELECT v.id, v.end_lat AS lat, v.end_lon AS lon, CASE WHEN v.destination_name ~ '\\[.+\\]\\s*$' THEN concat_ws(' · ', trim(substring(v.destination_name FROM '\\[(.+)\\]\\s*$')), NULLIF(trim(split_part(substring(v.destination_name FROM '^([^[]*)'), ',', 1)), '')) ELSE trim(v.destination_name) END AS name FROM drives v WHERE v.ended_at IS NOT NULL AND trim(v.destination_name) <> '' AND v.destination_name !~ '^\\s*[0-9]' AND 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(v.destination_lat - v.end_lat) / 2), 2) + COS(RADIANS(v.end_lat)) * COS(RADIANS(v.destination_lat)) * POWER(SIN(RADIANS(v.destination_lon - v.end_lon) / 2), 2))) <= CASE WHEN v.end_place ~ '^\\s*[0-9]' THEN 0.5 ELSE 2.5 END) n WHERE 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(n.lat - drives.end_lat) / 2), 2) + COS(RADIANS(drives.end_lat)) * COS(RADIANS(n.lat)) * POWER(SIN(RADIANS(n.lon - drives.end_lon) / 2), 2))) <= 0.15 ORDER BY 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(n.lat - drives.end_lat) / 2), 2) + COS(RADIANS(drives.end_lat)) * COS(RADIANS(n.lat)) * POWER(SIN(RADIANS(n.lon - drives.end_lon) / 2), 2))), n.id DESC LIMIT 1), end_place) AS \"To\", CASE WHEN drives.drive_mode IS NULL THEN NULL ELSE (SELECT string_agg(CASE m.mode WHEN 'everyday' THEN 'All-Purpose' WHEN 'distance' THEN 'Conserve' WHEN 'sport' THEN 'Sport' WHEN 'off_road_snow_ice' THEN 'Snow' WHEN 'towing' THEN 'Towing' WHEN 'winter' THEN 'Winter' ELSE initcap(replace(m.mode, '_', ' ')) END, ' → ' ORDER BY m.at) FROM (SELECT p.at, p.mode, LAG(p.mode) OVER (ORDER BY p.at) AS prev FROM (SELECT drives.started_at AS at, drives.drive_mode AS mode UNION ALL SELECT c.at, c.value FROM state_changes c JOIN state_fields f ON f.id = c.field_id AND f.name = 'driveMode' JOIN vehicles v ON v.seq = c.vehicle_seq AND v.id = drives.vehicle_id WHERE c.value IS NOT NULL AND c.at > drives.started_at AND c.at < COALESCE(drives.ended_at, now())) p) m WHERE m.prev IS DISTINCT FROM m.mode) END AS \"Mode\", (SELECT dn.name FROM (SELECT id, COALESCE(NULLIF(trim(name), ''), NULLIF(trim(reported_name), ''), 'Driver ' || row_number() OVER (ORDER BY created_at, id)) AS name FROM drivers WHERE vehicle_id = drives.vehicle_id) dn WHERE dn.id = drives.driver_id) AS \"Driver\", distance_km*(CASE WHEN '${dist}' = 'km' THEN 1 ELSE 0.621371 END) AS \"Distance [${dist}]\", ROUND((distance_km * (CASE WHEN '${dist}' = 'km' THEN 1 ELSE 0.621371 END) / NULLIF((SELECT SUM(s.seconds) FILTER (WHERE s.km * 3600 > 5 * s.seconds) FROM (SELECT EXTRACT(EPOCH FROM p.ts - p.prev_ts) AS seconds, 2 * 6371 * ASIN(LEAST(1, SQRT(POWER(SIN(RADIANS(p.lat - p.prev_lat) / 2), 2) + COS(RADIANS(p.lat)) * COS(RADIANS(p.prev_lat)) * POWER(SIN(RADIANS(p.lon - p.prev_lon) / 2), 2)))) AS km FROM (SELECT ts, lat, lon, LAG(ts) OVER w AS prev_ts, LAG(lat) OVER w AS prev_lat, LAG(lon) OVER w AS prev_lon FROM location_points WHERE drive_id = drives.id AND (ABS(lat) > 1e-4 OR ABS(lon) > 1e-4) WINDOW w AS (ORDER BY ts)) p WHERE p.ts > p.prev_ts) s) / 3600.0, 0))::numeric, 1) AS \"Moving Speed [${speed_u}]\", (CASE WHEN ((start_battery - end_battery) * battery_capacity_kwh / 100) > 0 AND (distance_km) > 0 THEN CASE WHEN '${dist}' = 'km' THEN ((start_battery - end_battery) * battery_capacity_kwh / 100) * 100 / (distance_km) ELSE (distance_km) * 0.621371 / ((start_battery - end_battery) * battery_capacity_kwh / 100) END END) AS \"Efficiency [${eff_u}]\", ROUND((elevation_gain_m*(CASE WHEN '${dist}' = 'km' THEN 1 ELSE 3.28084 END))::numeric) AS \"Climb [${elev_u}]\", start_battery AS \"Start Batt %\", end_battery AS \"End Batt %\", ROUND((start_battery-end_battery)::numeric, 1) AS \"Batt Used %\" FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND (distance_km IS NULL OR distance_km >= 0.1) ORDER BY started_at DESC",
           "refId": "A"
         }
       ],
       "title": "Drive History",
       "type": "table",
-      "description": "Mode is the drive mode at the start and any change before the drive ended, from the vehicle's state history. Empty for drives recorded before the vehicle reported its mode. Driver comes from the vehicle's active profile when the drive started; empty when the vehicle reported none. Efficiency (est.) = distance per battery % used x pack capacity, so it includes climate and other loads; short drives are noisy."
+      "description": "Mode is the drive mode at the start and any change before the drive ended, from the vehicle's state history. Empty for drives recorded before the vehicle reported its mode. Driver comes from the vehicle's active profile when the drive started; empty when the vehicle reported none. Efficiency (est.) = distance per battery % used x pack capacity, so it includes climate and other loads; short drives are noisy. Moving Speed leaves out stops. From and To use the name navigation gave a place when a drive ended there."
     },
     {
       "datasource": {
@@ -687,6 +711,26 @@
         "name": "eff_u",
         "options": [],
         "query": "SELECT CASE WHEN '${dist}' = 'km' THEN 'kWh/100 km' ELSE 'mi/kWh' END",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${datasource}"
+        },
+        "definition": "SELECT CASE WHEN '${dist}' = 'km' THEN 'km/h' ELSE 'mph' END",
+        "description": "Speed unit label.",
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "speed_u",
+        "options": [],
+        "query": "SELECT CASE WHEN '${dist}' = 'km' THEN 'km/h' ELSE 'mph' END",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

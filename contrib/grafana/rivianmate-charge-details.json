@@ -559,6 +559,128 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "spanNulls": true
+          },
+          "noValue": "No pack temperature reported",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[°F\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "fahrenheit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[°C\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "celsius"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Hottest cell .*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Average .*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Coldest cell .*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 410,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (SELECT v.seq, x.started_at AS a, COALESCE(x.ended_at, now()) AS b FROM charging_sessions x JOIN vehicles v ON v.id = x.vehicle_id WHERE x.id=$charge_id), r AS (SELECT DISTINCT c.at FROM s JOIN state_changes c ON c.vehicle_seq = s.seq AND c.at BETWEEN s.a AND s.b WHERE c.field_id IN (SELECT id FROM state_fields WHERE name IN ('batteryTempAvg', 'batteryTempMin', 'batteryTempMax'))), t AS (SELECT at FROM r UNION SELECT s.b FROM s WHERE EXISTS (SELECT 1 FROM r)) SELECT t.at AS time, (CASE WHEN '${temp}' = 'C' THEN 1 ELSE 1.8 END) * (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = s.seq AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryTempMax') AND c.at <= t.at AND c.at > s.a - interval '30 minutes' ORDER BY c.at DESC LIMIT 1) + (CASE WHEN '${temp}' = 'C' THEN 0 ELSE 32 END) AS \"Hottest cell [${temp_u}]\", (CASE WHEN '${temp}' = 'C' THEN 1 ELSE 1.8 END) * (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = s.seq AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryTempAvg') AND c.at <= t.at AND c.at > s.a - interval '30 minutes' ORDER BY c.at DESC LIMIT 1) + (CASE WHEN '${temp}' = 'C' THEN 0 ELSE 32 END) AS \"Average [${temp_u}]\", (CASE WHEN '${temp}' = 'C' THEN 1 ELSE 1.8 END) * (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = s.seq AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryTempMin') AND c.at <= t.at AND c.at > s.a - interval '30 minutes' ORDER BY c.at DESC LIMIT 1) + (CASE WHEN '${temp}' = 'C' THEN 0 ELSE 32 END) AS \"Coldest cell [${temp_u}]\" FROM t CROSS JOIN s ORDER BY t.at",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Pack Temperature",
+      "type": "timeseries",
+      "description": "The coldest and hottest cell and their average during the charge. Empty when the vehicle reported none."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
             "align": "auto",
             "filterable": true
           },
@@ -570,7 +692,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 21
       },
       "id": 409,
       "options": {
@@ -648,6 +770,46 @@
         "name": "currency",
         "options": [],
         "query": "SELECT currency FROM grafana_settings()",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${datasource}"
+        },
+        "definition": "SELECT v FROM (SELECT temperature AS v, 0 AS o FROM grafana_settings() UNION ALL SELECT CASE temperature WHEN 'C' THEN 'F' ELSE 'C' END, 1 FROM grafana_settings()) x ORDER BY o",
+        "description": "Temperature unit from RivianMate's settings (F or C).",
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "temp",
+        "options": [],
+        "query": "SELECT v FROM (SELECT temperature AS v, 0 AS o FROM grafana_settings() UNION ALL SELECT CASE temperature WHEN 'C' THEN 'F' ELSE 'C' END, 1 FROM grafana_settings()) x ORDER BY o",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${datasource}"
+        },
+        "definition": "SELECT CASE WHEN '${temp}' = 'C' THEN '°C' ELSE '°F' END",
+        "description": "Temperature unit label.",
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "temp_u",
+        "options": [],
+        "query": "SELECT CASE WHEN '${temp}' = 'C' THEN '°C' ELSE '°F' END",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
