@@ -1,9 +1,20 @@
 import { useLayoutEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useLiveState, useOrders, useStatus, useUnitPreferences, useVehicles } from './api/hooks';
-import { DeliveryIcon } from './components/AppIcons';
+import { isTeslaMateVehicle } from '@server/teslamate/ids';
+import {
+  useAskSettings,
+  useLiveState,
+  useOrders,
+  useStatus,
+  useUnitPreferences,
+  useVehicles,
+} from './api/hooks';
+import { AskIcon, DeliveryIcon } from './components/AppIcons';
 import { MobileBar, NAV, Sidebar } from './components/AppNav';
 import { PageHeader } from './components/PageHeader';
+import { AskPage } from './features/ask/AskPage';
+import { useAskConversation } from './features/ask/conversation';
+import { ASK_NAME } from './features/ask/name';
 import { ChargingPage } from './features/charging/ChargingPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
@@ -21,6 +32,8 @@ import { modelName } from './features/orders/journey';
 
 /** On its way: the order is home. Delivered, Overview's Vehicle section links to it. */
 const DELIVERY_NAV = { to: '/', label: 'Delivery', icon: <DeliveryIcon /> };
+
+const ASK_NAV = { to: '/ask', label: ASK_NAME, icon: <AskIcon /> };
 
 export default function App() {
   const { data: status, isLoading, refetch } = useStatus();
@@ -77,6 +90,10 @@ function Shell() {
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   useLiveState(vehicleId);
   const { data: status } = useStatus();
+  const { data: askSettings } = useAskSettings();
+  const conversation = useAskConversation(vehicleId, askSettings);
+  // The assistant reads this app's own database, not TeslaMate's.
+  const canAsk = vehicleId != null && !isTeslaMateVehicle(vehicleId);
   const { data: orders } = useOrders(status?.rivianConnected ?? false);
 
   // Before delivery the account lists no vehicle: home is the order on its way.
@@ -86,7 +103,7 @@ function Shell() {
     vehicles,
     vehicleId,
     onSelectVehicle: setSelectedId,
-    items: vehicleId ? NAV : [DELIVERY_NAV],
+    items: !vehicleId ? [DELIVERY_NAV] : canAsk && askSettings?.enabled ? [...NAV, ASK_NAV] : NAV,
     pending: !vehicleId && waiting ? { name: modelName(waiting), detail: 'On its way' } : undefined,
   };
 
@@ -130,6 +147,12 @@ function Shell() {
                       </>
                     }
                   />
+                  {canAsk && (
+                    <Route
+                      path="/ask"
+                      element={<AskPage key={vehicleId} conversation={conversation} />}
+                    />
+                  )}
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
               ) : (

@@ -22,6 +22,7 @@ const sidebars: SidebarsConfig = {
         'configuration/environment-variables',
         'configuration/settings',
         'configuration/notifications',
+        'configuration/ask-gary',
       ],
     },
     {

@@ -58,6 +58,14 @@ export function PulseIcon() {
   );
 }
 
+export function AskIcon() {
+  return (
+    <NavIcon>
+      <path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5l-3 2.5V11H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM5 5.75h6M5 8.25h4" />
+    </NavIcon>
+  );
+}
+
 export function LockIcon() {
   return (
     <NavIcon>

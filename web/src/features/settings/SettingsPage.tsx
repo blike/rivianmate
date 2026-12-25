@@ -3,11 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useRivianDiagnostics, useStatus, useVehicles } from '../../api/hooks';
 import { AboutSection } from './AboutSection';
 import { ApiConnectionsPanel } from './ApiConnectionsPanel';
+import { AskPanel } from './AskPanel';
 import { GeneralSection } from './GeneralSection';
 import { ImportPanel } from './ImportPanel';
 import { LocationsPanel } from './LocationsPanel';
 import { LogsSection } from './LogsSection';
+import { ASK_NAME } from '../ask/name';
 import {
+  AskIcon,
   CarIcon,
   PinIcon,
   BellIcon,
@@ -38,6 +41,12 @@ const sections = [
     label: 'Notifications',
     description: 'Alerts for doors, locks, software, charging and tires.',
     icon: <BellIcon />,
+  },
+  {
+    id: 'ask',
+    label: ASK_NAME,
+    description: 'Ask a language model you choose about your vehicle’s data.',
+    icon: <AskIcon />,
   },
   {
     id: 'api',
@@ -142,6 +151,7 @@ export function SettingsPage() {
         )}
         {section.id === 'locations' && <LocationsPanel vehicleId={vehicles?.[0]?.id} />}
         {section.id === 'notifications' && <NotificationsPanel />}
+        {section.id === 'ask' && <AskPanel />}
         {section.id === 'import' && <ImportPanel vehicles={vehicles ?? []} />}
         {section.id === 'api' && (
           <ApiConnectionsPanel

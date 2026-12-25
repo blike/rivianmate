@@ -310,6 +310,10 @@ RivianMate connects to these outside services:
   when you save a location.
 - **[Open-Meteo](https://open-meteo.com/)**, for the weather on each drive.
 - **Your TeslaMate database**, read-only, if you add one.
+- **A language model you choose**, if you turn on Ask Gary: one on your own network, or a service
+  like OpenAI or OpenRouter. It gets your questions and the figures that answer them. Places,
+  addresses and names are included only for a model on your own network, unless you change that. It
+  never gets coordinates or your VIN, and can't change any data.
 
 Address and weather lookups are optional. Choose during setup, or change them later under **Settings
 → General → Outside services**.

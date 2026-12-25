@@ -16,6 +16,9 @@ import { DEFAULT_UNITS, unitFormatter } from '../lib/units';
 import {
   ApiError,
   api,
+  type AskSettingsDto,
+  type AskSettingsUpdate,
+  type AskSwitchUpdate,
   type CreateApiKeyInput,
   type DriveDetailDto,
   type DriverDto,
@@ -563,6 +566,42 @@ export function useSetTeslaMate() {
 export function useRemoveTeslaMate() {
   const onSuccess = useOnTeslaMateSaved();
   return useMutation({ mutationFn: api.removeTeslamate, onSuccess });
+}
+
+export function useAskSettings() {
+  return useQuery({
+    queryKey: ['askSettings'],
+    queryFn: api.askSettings,
+    // Says where questions go, so a change on another device should show.
+    refetchOnWindowFocus: 'always',
+  });
+}
+
+/** Saves what `save` sends, and shows what's then stored. */
+function useSaveAsk<T>(save: (change: T) => Promise<AskSettingsDto>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: save,
+    // A read begun earlier would put the old settings back.
+    onMutate: () => queryClient.cancelQueries({ queryKey: ['askSettings'] }),
+    onSuccess: (settings) => queryClient.setQueryData(['askSettings'], settings),
+    onError: () => queryClient.invalidateQueries({ queryKey: ['askSettings'] }),
+  });
+}
+
+export const useSetAskSettings = () =>
+  useSaveAsk((settings: AskSettingsUpdate) => api.setAskSettings(settings));
+export const useSetAskSwitch = () =>
+  useSaveAsk((change: AskSwitchUpdate) => api.setAskSwitch(change));
+
+/** The models offered at an address as entered. */
+export function useAskModels() {
+  return useMutation({ mutationFn: api.askModels });
+}
+
+/** Tries settings as entered, without saving them. */
+export function useTestAsk() {
+  return useMutation({ mutationFn: (settings: AskSettingsUpdate) => api.testAsk(settings) });
 }
 
 /** How often a trip still under way looks for drives and charges that finished since. */

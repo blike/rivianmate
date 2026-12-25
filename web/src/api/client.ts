@@ -1,5 +1,13 @@
 import type {
   ApiKeyDto,
+  AskAnswerDto,
+  AskMessage,
+  AskModelsResult,
+  AskSettingsDto,
+  AskSettingsUpdate,
+  AskSourceDto,
+  AskSwitchUpdate,
+  AskTestResult,
   BatteryHealthDto,
   BatteryWindowDto,
   ChargeSpanDto,
@@ -66,6 +74,11 @@ import type {
 
 export type {
   ApiKeyDto,
+  AskMessage,
+  AskSettingsDto,
+  AskSettingsUpdate,
+  AskSwitchUpdate,
+  AskSourceDto,
   CreateApiKeyInput,
   CreatedApiKeyDto,
   TripActivityKind,
@@ -392,4 +405,40 @@ export const api = {
     }),
   removeTeslamate: () =>
     request<TeslaMateSettingsDto>('/api/settings/teslamate', { method: 'DELETE' }),
+  askSettings: () => request<AskSettingsDto>('/api/settings/ask'),
+  setAskSettings: (settings: AskSettingsUpdate) =>
+    request<AskSettingsDto>('/api/settings/ask', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+  testAsk: (settings: AskSettingsUpdate) =>
+    request<AskTestResult>('/api/settings/ask/test', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
+  setAskSwitch: (change: AskSwitchUpdate) =>
+    request<AskSettingsDto>('/api/settings/ask', {
+      method: 'PATCH',
+      body: JSON.stringify(change),
+    }),
+  askModels: (server: Pick<AskSettingsUpdate, 'baseUrl' | 'apiKey'>) =>
+    request<AskModelsResult>('/api/settings/ask/models', {
+      method: 'POST',
+      body: JSON.stringify(server),
+    }),
+  /** The zone is the calendar this device's days are in. */
+  ask: (
+    vehicleId: string,
+    messages: AskMessage[],
+    /** What the conversation was held with; refused if the settings have changed since. */
+    settings: Pick<AskSettingsDto, 'baseUrl' | 'includePersonal'>,
+  ) =>
+    request<AskAnswerDto>(`/api/vehicles/${vehicleId}/ask`, {
+      method: 'POST',
+      body: JSON.stringify({
+        messages,
+        ...settings,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    }),
 };
