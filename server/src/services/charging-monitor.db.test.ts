@@ -593,6 +593,30 @@ describe.skipIf(!url)('ChargingMonitor with Postgres', () => {
     expect(row!.rangeAddedKm).toBe(57);
   });
 
+  it('keeps live power current after a resume while the energy total holds still', async () => {
+    const bus = new LiveBus();
+    const m = monitor(bus);
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    const send = async (at: string, kwh: number, minutes: number, kw: number, sent = at) => {
+      clock = Date.parse(at);
+      await m.ingestParallax('v1', {
+        rvm: RVM_CHARGE_BREAKDOWN,
+        timestamp: Date.parse(sent),
+        payload: b64([...float(1, kwh), ...float(2, kwh), ...int(6, minutes), ...float(9, kw)]),
+      });
+      await m.ingest('v1', null); // drains the queue
+      return bus.latestChargingSession('v1')?.power?.value;
+    };
+    // Re-sent from before the pause: its power is the last stretch's.
+    expect(await send('2026-10-02T00:40:10Z', 9.6, 66, 11, '2026-10-02T00:39:39Z')).toBeUndefined();
+    expect(await send('2026-10-02T00:50:00Z', 11, 76, 7)).toBe(7);
+    expect(await send('2026-10-02T00:50:20Z', 11, 76, 3)).toBe(3);
+    m.stop();
+    expect((await sessions())[0]!.energyKwh).toBeCloseTo(11);
+  });
+
   it("takes a stretch's last word when it arrives after charging stopped", async () => {
     const m = monitor();
     await m.start();

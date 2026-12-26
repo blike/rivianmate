@@ -419,6 +419,22 @@ export class ChargingMonitor {
       .where(eq(chargingSessions.id, open.id));
   }
 
+  /**
+   * A breakdown's power and range rate. They only mean something while
+   * charging; otherwise they're the last ones. Readings the message doesn't
+   * carry stay unknown.
+   */
+  private liveRates(
+    vehicleId: string,
+    b: ChargeBreakdown,
+  ): (readonly ['powerKw' | 'rangeKmPerHour', number])[] {
+    if (!this.liveState(vehicleId).isCharging(this.now())) return [];
+    return [
+      ...(b.powerKw != null ? [['powerKw', b.powerKw] as const] : []),
+      ...(b.rangeKmPerHour != null ? [['rangeKmPerHour', b.rangeKmPerHour] as const] : []),
+    ];
+  }
+
   private async applyBreakdown(vehicleId: string, b: ChargeBreakdown, at: number): Promise<void> {
     const matches = (chargingSeconds: number) =>
       breakdownMatches(b.chargingMinutes, chargingSeconds);
@@ -469,8 +485,13 @@ export class ChargingMonitor {
       if (open.stretchMinutes > 0 && counted < open.stretchMinutes * 60 - 60) return;
       const soFar = addTotals(open.finished, open.stretch);
       // A counter that runs on reports the whole session, so it is a later
-      // reading than what is counted: an equal or lower one is a re-send.
-      if (continuing && totals.energyKwh <= soFar.energyKwh) return;
+      // reading than what is counted: an equal or lower one is a re-send, or
+      // sent before the total next ticks up, when its power is still news.
+      if (continuing && totals.energyKwh <= soFar.energyKwh) {
+        if (at >= open.chargingSince)
+          this.observe(vehicleId, 'parallax', at, this.liveRates(vehicleId, b));
+        return;
+      }
 
       open.hasBreakdown = true;
       if (continuing) {
@@ -513,16 +534,10 @@ export class ChargingMonitor {
             : {}),
         })
         .where(eq(chargingSessions.id, open.id));
-      // Live readings only mean something while charging; otherwise they're
-      // the last ones. Readings the message doesn't carry stay unknown.
-      const charging = this.liveState(vehicleId).isCharging(this.now());
       this.observe(vehicleId, 'parallax', at, [
         ['energyKwh', sum.energyKwh],
         ...(b.rangeAddedKm != null ? [['rangeAddedKm', sum.rangeAddedKm] as const] : []),
-        ...(charging && b.powerKw != null ? [['powerKw', b.powerKw] as const] : []),
-        ...(charging && b.rangeKmPerHour != null
-          ? [['rangeKmPerHour', b.rangeKmPerHour] as const]
-          : []),
+        ...this.liveRates(vehicleId, b),
       ]);
       return;
     }
