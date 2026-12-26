@@ -510,7 +510,7 @@
       ],
       "title": "Battery Temp Min",
       "type": "stat",
-      "description": "Latest cell temperature, shown only if read within the last 2 days (an R2 stopped reporting it on 2026-10-03)."
+      "description": "Latest cell temperature, shown only if read within the last 2 days. The vehicle reports it only while awake."
     },
     {
       "datasource": {
@@ -596,7 +596,7 @@
       ],
       "title": "Battery Temp Max",
       "type": "stat",
-      "description": "Latest cell temperature, shown only if read within the last 2 days (an R2 stopped reporting it on 2026-10-03)."
+      "description": "Latest cell temperature, shown only if read within the last 2 days. The vehicle reports it only while awake."
     }
   ],
   "refresh": "",

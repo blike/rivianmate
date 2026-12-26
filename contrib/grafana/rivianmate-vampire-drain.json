@@ -71,13 +71,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH p AS (SELECT ts, battery_level, LAG(battery_level) OVER (ORDER BY ts) AS prev_batt, LAG(ts) OVER (ORDER BY ts) AS prev_ts FROM (SELECT v.id AS vehicle_id, t.at AS ts, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLevel') ORDER BY c.at DESC LIMIT 1) AS battery_level, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLimit') ORDER BY c.at DESC LIMIT 1) AS battery_limit, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'distanceToEmpty') ORDER BY c.at DESC LIMIT 1) AS range_km, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'vehicleMileage') ORDER BY c.at DESC LIMIT 1) AS mileage_m, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'powerState') ORDER BY c.at DESC LIMIT 1) AS power_state, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') ORDER BY c.at DESC LIMIT 1) AS charger_status, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'cabinClimateInteriorTemperature') ORDER BY c.at DESC LIMIT 1) AS cabin_temp FROM vehicles v CROSS JOIN LATERAL (SELECT h.at FROM state_heartbeats h WHERE h.vehicle_seq = v.seq UNION SELECT c.at FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.field_id IN (SELECT id FROM state_fields WHERE name IN ('batteryLevel', 'batteryLimit', 'distanceToEmpty', 'vehicleMileage', 'powerState', 'chargerStatus', 'cabinClimateInteriorTemperature'))) t WHERE v.id = ${vehicle:sqlstring}) AS vehicle_state_snapshots WHERE vehicle_id=${vehicle:sqlstring} AND power_state='standby' AND charger_status='chrgr_sts_not_connected' AND $__timeFilter(ts)) SELECT SUM(GREATEST(prev_batt-battery_level,0)) / NULLIF(SUM(EXTRACT(EPOCH FROM (ts-prev_ts)))/86400.0,0) AS value FROM p WHERE prev_ts IS NOT NULL AND ts-prev_ts < interval '1 hour' HAVING SUM(EXTRACT(EPOCH FROM (ts-prev_ts))) >= 21600",
+          "rawSql": "WITH e AS (SELECT started_at AS a, ended_at AS b, start_battery AS sb, end_battery AS eb, 'Drive' AS kind FROM drives WHERE vehicle_id=${vehicle:sqlstring} UNION ALL SELECT started_at, ended_at, start_soc, end_soc, 'Charge' FROM charging_sessions WHERE vehicle_id=${vehicle:sqlstring}), p AS (SELECT b AS parked_at, LEAD(a) OVER w AS until, eb, LEAD(sb) OVER w AS nb, kind FROM e WINDOW w AS (ORDER BY a)), k AS (SELECT parked_at, until, kind, eb, nb, GREATEST(eb - nb, 0) AS lost, EXTRACT(EPOCH FROM until - parked_at) / 3600.0 AS hours, (SELECT d.battery_capacity_kwh FROM drives d WHERE d.vehicle_id=${vehicle:sqlstring} AND d.battery_capacity_kwh > 0 AND d.started_at <= p.until ORDER BY d.started_at DESC LIMIT 1) AS cap, (SELECT c.value <> 'chrgr_sts_not_connected' FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') AND c.at <= p.parked_at + (p.until - p.parked_at) / 2 ORDER BY c.at DESC LIMIT 1) AS plugged FROM p WHERE until - parked_at >= interval '4 hours' AND eb IS NOT NULL AND nb IS NOT NULL AND $__timeFilter(parked_at)) SELECT SUM(lost) / NULLIF(SUM(hours), 0) * 24 AS value FROM k WHERE plugged IS FALSE HAVING SUM(hours) >= 6",
           "refId": "A"
         }
       ],
       "title": "Estimated Drain Rate (% per day)",
       "type": "stat",
-      "description": "Battery lost per day, from samples where the car is awake but idle (power state standby) and unplugged. Shown only with at least 6 hours of such samples in the range. A sleeping car is not counted: it reports its battery level rarely."
+      "description": "Battery lost per day over the unplugged stretches charted below, asleep time included. Driving is not counted. Shown only with at least 6 hours of them in the range. An estimate from small percentage steps, which also move with temperature. It reads lower than the parked energy the app shows, which is measured by the vehicle and not readable from SQL."
     },
     {
       "datasource": {
@@ -132,12 +132,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH p AS (SELECT ts, LAG(ts) OVER (ORDER BY ts) AS prev_ts FROM (SELECT v.id AS vehicle_id, t.at AS ts, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLevel') ORDER BY c.at DESC LIMIT 1) AS battery_level, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLimit') ORDER BY c.at DESC LIMIT 1) AS battery_limit, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'distanceToEmpty') ORDER BY c.at DESC LIMIT 1) AS range_km, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'vehicleMileage') ORDER BY c.at DESC LIMIT 1) AS mileage_m, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'powerState') ORDER BY c.at DESC LIMIT 1) AS power_state, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') ORDER BY c.at DESC LIMIT 1) AS charger_status, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'cabinClimateInteriorTemperature') ORDER BY c.at DESC LIMIT 1) AS cabin_temp FROM vehicles v CROSS JOIN LATERAL (SELECT h.at FROM state_heartbeats h WHERE h.vehicle_seq = v.seq UNION SELECT c.at FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.field_id IN (SELECT id FROM state_fields WHERE name IN ('batteryLevel', 'batteryLimit', 'distanceToEmpty', 'vehicleMileage', 'powerState', 'chargerStatus', 'cabinClimateInteriorTemperature'))) t WHERE v.id = ${vehicle:sqlstring}) AS vehicle_state_snapshots WHERE vehicle_id=${vehicle:sqlstring} AND power_state='standby' AND charger_status='chrgr_sts_not_connected' AND $__timeFilter(ts)) SELECT SUM(EXTRACT(EPOCH FROM (ts-prev_ts)))/3600.0 AS value FROM p WHERE prev_ts IS NOT NULL AND ts-prev_ts < interval '1 hour'",
+          "rawSql": "WITH e AS (SELECT started_at AS a, ended_at AS b, start_battery AS sb, end_battery AS eb, 'Drive' AS kind FROM drives WHERE vehicle_id=${vehicle:sqlstring} UNION ALL SELECT started_at, ended_at, start_soc, end_soc, 'Charge' FROM charging_sessions WHERE vehicle_id=${vehicle:sqlstring}), p AS (SELECT b AS parked_at, LEAD(a) OVER w AS until, eb, LEAD(sb) OVER w AS nb, kind FROM e WINDOW w AS (ORDER BY a)), k AS (SELECT parked_at, until, kind, eb, nb, GREATEST(eb - nb, 0) AS lost, EXTRACT(EPOCH FROM until - parked_at) / 3600.0 AS hours, (SELECT d.battery_capacity_kwh FROM drives d WHERE d.vehicle_id=${vehicle:sqlstring} AND d.battery_capacity_kwh > 0 AND d.started_at <= p.until ORDER BY d.started_at DESC LIMIT 1) AS cap, (SELECT c.value <> 'chrgr_sts_not_connected' FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') AND c.at <= p.parked_at + (p.until - p.parked_at) / 2 ORDER BY c.at DESC LIMIT 1) AS plugged FROM p WHERE until - parked_at >= interval '4 hours' AND eb IS NOT NULL AND nb IS NOT NULL AND $__timeFilter(parked_at)) SELECT COALESCE(SUM(hours), 0) AS value FROM k WHERE plugged IS FALSE",
           "refId": "A"
         }
       ],
       "title": "Parked & Unplugged Time",
-      "type": "stat"
+      "type": "stat",
+      "description": "Total length of the unplugged stretches of 4 hours or more charted below."
     },
     {
       "datasource": {
@@ -191,12 +192,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS value FROM (SELECT v.id AS vehicle_id, t.at AS ts, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLevel') ORDER BY c.at DESC LIMIT 1) AS battery_level, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'batteryLimit') ORDER BY c.at DESC LIMIT 1) AS battery_limit, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'distanceToEmpty') ORDER BY c.at DESC LIMIT 1) AS range_km, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'vehicleMileage') ORDER BY c.at DESC LIMIT 1) AS mileage_m, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'powerState') ORDER BY c.at DESC LIMIT 1) AS power_state, (SELECT c.value FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') ORDER BY c.at DESC LIMIT 1) AS charger_status, (SELECT c.num FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.at <= t.at AND c.field_id = (SELECT id FROM state_fields WHERE name = 'cabinClimateInteriorTemperature') ORDER BY c.at DESC LIMIT 1) AS cabin_temp FROM vehicles v CROSS JOIN LATERAL (SELECT h.at FROM state_heartbeats h WHERE h.vehicle_seq = v.seq UNION SELECT c.at FROM state_changes c WHERE c.vehicle_seq = v.seq AND c.field_id IN (SELECT id FROM state_fields WHERE name IN ('batteryLevel', 'batteryLimit', 'distanceToEmpty', 'vehicleMileage', 'powerState', 'chargerStatus', 'cabinClimateInteriorTemperature'))) t WHERE v.id = ${vehicle:sqlstring}) AS vehicle_state_snapshots WHERE vehicle_id=${vehicle:sqlstring} AND power_state='standby' AND charger_status='chrgr_sts_not_connected' AND $__timeFilter(ts)",
+          "rawSql": "WITH e AS (SELECT started_at AS a, ended_at AS b, start_battery AS sb, end_battery AS eb, 'Drive' AS kind FROM drives WHERE vehicle_id=${vehicle:sqlstring} UNION ALL SELECT started_at, ended_at, start_soc, end_soc, 'Charge' FROM charging_sessions WHERE vehicle_id=${vehicle:sqlstring}), p AS (SELECT b AS parked_at, LEAD(a) OVER w AS until, eb, LEAD(sb) OVER w AS nb, kind FROM e WINDOW w AS (ORDER BY a)), k AS (SELECT parked_at, until, kind, eb, nb, GREATEST(eb - nb, 0) AS lost, EXTRACT(EPOCH FROM until - parked_at) / 3600.0 AS hours, (SELECT d.battery_capacity_kwh FROM drives d WHERE d.vehicle_id=${vehicle:sqlstring} AND d.battery_capacity_kwh > 0 AND d.started_at <= p.until ORDER BY d.started_at DESC LIMIT 1) AS cap, (SELECT c.value <> 'chrgr_sts_not_connected' FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') AND c.at <= p.parked_at + (p.until - p.parked_at) / 2 ORDER BY c.at DESC LIMIT 1) AS plugged FROM p WHERE until - parked_at >= interval '4 hours' AND eb IS NOT NULL AND nb IS NOT NULL AND $__timeFilter(parked_at)) SELECT COUNT(*) AS value FROM k WHERE plugged IS FALSE",
           "refId": "A"
         }
       ],
-      "title": "Samples Used",
-      "type": "stat"
+      "title": "Stretches Used",
+      "type": "stat",
+      "description": "How many unplugged stretches the drain rate is worked out from."
     },
     {
       "datasource": {
@@ -247,6 +249,100 @@
       ],
       "title": "Battery Level While Parked & Unplugged",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "spanNulls": false
+          },
+          "unit": "percent",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "id": 905,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH e AS (SELECT started_at AS a, ended_at AS b, start_battery AS sb, end_battery AS eb, 'Drive' AS kind FROM drives WHERE vehicle_id=${vehicle:sqlstring} UNION ALL SELECT started_at, ended_at, start_soc, end_soc, 'Charge' FROM charging_sessions WHERE vehicle_id=${vehicle:sqlstring}), p AS (SELECT b AS parked_at, LEAD(a) OVER w AS until, eb, LEAD(sb) OVER w AS nb, kind FROM e WINDOW w AS (ORDER BY a)), k AS (SELECT parked_at, until, kind, eb, nb, GREATEST(eb - nb, 0) AS lost, EXTRACT(EPOCH FROM until - parked_at) / 3600.0 AS hours, (SELECT d.battery_capacity_kwh FROM drives d WHERE d.vehicle_id=${vehicle:sqlstring} AND d.battery_capacity_kwh > 0 AND d.started_at <= p.until ORDER BY d.started_at DESC LIMIT 1) AS cap, (SELECT c.value <> 'chrgr_sts_not_connected' FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') AND c.at <= p.parked_at + (p.until - p.parked_at) / 2 ORDER BY c.at DESC LIMIT 1) AS plugged FROM p WHERE until - parked_at >= interval '4 hours' AND eb IS NOT NULL AND nb IS NOT NULL AND $__timeFilter(parked_at)) SELECT parked_at AS time, ROUND(lost::numeric, 1) AS \"Battery lost %\" FROM k WHERE plugged IS FALSE ORDER BY parked_at",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Lost per Unplugged Stretch (est.)",
+      "type": "timeseries",
+      "description": "Stretches of 4 hours or more between the end of a drive or charge and the start of the next one: battery % at the end less battery % at the next start. Only stretches when the vehicle was not plugged in, since the charger can supply it otherwise. An estimate from small percentage steps, which also move with temperature. It reads lower than the parked energy the app shows, which is measured by the vehicle and not readable from SQL."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 906,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH e AS (SELECT started_at AS a, ended_at AS b, start_battery AS sb, end_battery AS eb, 'Drive' AS kind FROM drives WHERE vehicle_id=${vehicle:sqlstring} UNION ALL SELECT started_at, ended_at, start_soc, end_soc, 'Charge' FROM charging_sessions WHERE vehicle_id=${vehicle:sqlstring}), p AS (SELECT b AS parked_at, LEAD(a) OVER w AS until, eb, LEAD(sb) OVER w AS nb, kind FROM e WINDOW w AS (ORDER BY a)), k AS (SELECT parked_at, until, kind, eb, nb, GREATEST(eb - nb, 0) AS lost, EXTRACT(EPOCH FROM until - parked_at) / 3600.0 AS hours, (SELECT d.battery_capacity_kwh FROM drives d WHERE d.vehicle_id=${vehicle:sqlstring} AND d.battery_capacity_kwh > 0 AND d.started_at <= p.until ORDER BY d.started_at DESC LIMIT 1) AS cap, (SELECT c.value <> 'chrgr_sts_not_connected' FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) AND c.field_id = (SELECT id FROM state_fields WHERE name = 'chargerStatus') AND c.at <= p.parked_at + (p.until - p.parked_at) / 2 ORDER BY c.at DESC LIMIT 1) AS plugged FROM p WHERE until - parked_at >= interval '4 hours' AND eb IS NOT NULL AND nb IS NOT NULL AND $__timeFilter(parked_at)) SELECT parked_at AS \"Parked\", until AS \"Until\", kind AS \"After\", CASE WHEN plugged THEN 'Yes' WHEN NOT plugged THEN 'No' END AS \"Plugged In\", ROUND(hours::numeric, 1) AS \"Hours\", ROUND(eb::numeric, 1) AS \"Batt % at Start\", ROUND(nb::numeric, 1) AS \"Batt % at End\", ROUND(lost::numeric, 1) AS \"Lost %\", ROUND((lost / hours * 24)::numeric, 2) AS \"% per Day\", ROUND((lost * cap / 100)::numeric, 2) AS \"Lost (kWh)\" FROM k ORDER BY parked_at DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Parked Stretches (est.)",
+      "type": "table",
+      "description": "Stretches of 4 hours or more between the end of a drive or charge and the start of the next one: battery % at the end less battery % at the next start. Plugged In is the charger status halfway through; a plugged-in vehicle can draw from the charger, so its loss says little. An estimate from small percentage steps, which also move with temperature. It reads lower than the parked energy the app shows, which is measured by the vehicle and not readable from SQL."
     }
   ],
   "refresh": "",

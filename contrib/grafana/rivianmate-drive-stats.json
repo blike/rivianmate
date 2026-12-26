@@ -67,7 +67,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 5,
         "x": 0,
         "y": 0
       },
@@ -126,8 +126,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 6,
+        "w": 5,
+        "x": 5,
         "y": 0
       },
       "id": 602,
@@ -210,8 +210,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 12,
+        "w": 5,
+        "x": 10,
         "y": 0
       },
       "id": 603,
@@ -270,8 +270,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 18,
+        "w": 4,
+        "x": 15,
         "y": 0
       },
       "id": 604,
@@ -302,6 +302,92 @@
       ],
       "title": "Total Driving Time",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[mph\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "velocitymph"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[km/h\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "velocitykmh"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 19,
+        "y": 0
+      },
+      "id": 614,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(m.distance_km) FILTER (WHERE m.moving > 0) * (CASE WHEN '${dist}' = 'km' THEN 1 ELSE 0.621371 END) / NULLIF(SUM(m.moving) FILTER (WHERE m.distance_km IS NOT NULL) / 3600.0, 0) AS \"value [${speed_u}]\" FROM (SELECT distance_km, (SELECT SUM(s.seconds) FILTER (WHERE s.km * 3600 > 5 * s.seconds) FROM (SELECT EXTRACT(EPOCH FROM p.ts - p.prev_ts) AS seconds, 2 * 6371 * ASIN(LEAST(1, SQRT(POWER(SIN(RADIANS(p.lat - p.prev_lat) / 2), 2) + COS(RADIANS(p.lat)) * COS(RADIANS(p.prev_lat)) * POWER(SIN(RADIANS(p.lon - p.prev_lon) / 2), 2)))) AS km FROM (SELECT ts, lat, lon, LAG(ts) OVER w AS prev_ts, LAG(lat) OVER w AS prev_lat, LAG(lon) OVER w AS prev_lon FROM location_points WHERE drive_id = drives.id AND (ABS(lat) > 1e-4 OR ABS(lon) > 1e-4) WINDOW w AS (ORDER BY ts)) p WHERE p.ts > p.prev_ts) s) AS moving FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND (distance_km IS NULL OR distance_km >= 0.1)) m",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Moving Speed",
+      "type": "stat",
+      "description": "Average speed leaving out stops, as in the app: distance / time moving, where a stretch between two points under 5 km/h counts as stopped."
     },
     {
       "datasource": {
@@ -1068,6 +1154,26 @@
         "name": "eff_u",
         "options": [],
         "query": "SELECT CASE WHEN '${dist}' = 'km' THEN 'kWh/100 km' ELSE 'mi/kWh' END",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${datasource}"
+        },
+        "definition": "SELECT CASE WHEN '${dist}' = 'km' THEN 'km/h' ELSE 'mph' END",
+        "description": "Speed unit label.",
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "name": "speed_u",
+        "options": [],
+        "query": "SELECT CASE WHEN '${dist}' = 'km' THEN 'km/h' ELSE 'mph' END",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
