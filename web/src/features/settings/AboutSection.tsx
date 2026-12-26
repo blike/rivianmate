@@ -60,7 +60,7 @@ export function AboutSection() {
         <ExternalRow
           href="https://nominatim.org/"
           label="Nominatim"
-          description="Address lookups for drive starts and ends"
+          description="Address lookups for drives and charges"
         />
         <ExternalRow
           href="https://open-meteo.com/"

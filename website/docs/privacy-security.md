@@ -26,13 +26,13 @@ RivianMate is built to keep your vehicle data under your control.
 
 RivianMate connects to:
 
-| Service                                             | Why                                                                           | Optional |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- | -------- |
-| Rivian                                              | Vehicle data and sign-in                                                      | No       |
-| [OpenFreeMap](https://openfreemap.org/)             | Map tiles, loaded by your browser                                             | No       |
-| [Nominatim](https://nominatim.org/) (OpenStreetMap) | Addresses for where drives start and end; place search when saving a location | Yes      |
-| [Open-Meteo](https://open-meteo.com/)               | The weather on each drive                                                     | Yes      |
-| Discord or your Apprise server                      | Notifications, if you set them up                                             | Yes      |
+| Service                                             | Why                                                                                                               | Optional |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------- |
+| Rivian                                              | Vehicle data and sign-in                                                                                          | No       |
+| [OpenFreeMap](https://openfreemap.org/)             | Map tiles, loaded by your browser                                                                                 | No       |
+| [Nominatim](https://nominatim.org/) (OpenStreetMap) | Addresses for where drives start and end, and charges away from saved places; place search when saving a location | Yes      |
+| [Open-Meteo](https://open-meteo.com/)               | The weather on each drive                                                                                         | Yes      |
+| Discord or your Apprise server                      | Notifications, if you set them up                                                                                 | Yes      |
 
 Choose address and weather lookups during setup, or later under **Settings → General → Outside
 services**:

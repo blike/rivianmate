@@ -38,6 +38,7 @@ import {
   endsCharge,
   holdsCharge,
   isChargingState,
+  ownBreakdown,
   stampedAt,
 } from './charging-time.js';
 import { LiveChargeState, type LiveSource } from './live-charging.js';
@@ -100,6 +101,8 @@ interface OpenSession {
    * after charging stopped replaces it rather than being counted again.
    */
   banked: { minutes: number; totals: StretchTotals } | null;
+  /** Rivian's breakdown as it stood before this charge, which its counters can carry on from. */
+  before: ChargeBreakdown | null;
   /** Whether a breakdown has reported on this session; the push feed's totals then stand aside. */
   hasBreakdown: boolean;
 }
@@ -203,6 +206,10 @@ export class ChargingMonitor {
   onAuthOk?: () => void;
   /** A recorded session just ended (e.g. to sync Rivian's history). */
   onSessionEnded?: (vehicleId: string) => void;
+  /** A session was just recorded (e.g. to name where it is). */
+  onSessionStarted?: (vehicleId: string) => void;
+  /** Rivian's last breakdown from an earlier charge of the plug-in a charge started in. */
+  breakdownBefore?: (vehicleId: string, startedAt: Date) => Promise<ChargeBreakdown | null>;
 
   constructor(
     private readonly db: Db,
@@ -419,6 +426,19 @@ export class ChargingMonitor {
       .where(eq(chargingSessions.id, open.id));
   }
 
+  /** The breakdown a charge starting at `startedAt` may carry on from; null when unknown. */
+  private async loadBreakdownBefore(
+    vehicleId: string,
+    startedAt: number,
+  ): Promise<ChargeBreakdown | null> {
+    try {
+      return (await this.breakdownBefore?.(vehicleId, new Date(startedAt))) ?? null;
+    } catch (err) {
+      this.log.warn({ err, vehicleId }, 'reading the previous charge breakdown failed');
+      return null;
+    }
+  }
+
   /**
    * A breakdown's power and range rate. They only mean something while
    * charging; otherwise they're the last ones. Readings the message doesn't
@@ -435,13 +455,20 @@ export class ChargingMonitor {
     ];
   }
 
-  private async applyBreakdown(vehicleId: string, b: ChargeBreakdown, at: number): Promise<void> {
-    const matches = (chargingSeconds: number) =>
-      breakdownMatches(b.chargingMinutes, chargingSeconds);
-
+  private async applyBreakdown(
+    vehicleId: string,
+    sent: ChargeBreakdown,
+    at: number,
+  ): Promise<void> {
     // A charge that just ended still takes its closing message.
     const open = this.openSessions.get(vehicleId) ?? this.ended.get(vehicleId)?.open;
     if (open) {
+      // Time charged in the stretch the message is for, and in the whole session.
+      const running = open.chargingSince !== null ? (this.now() - open.chargingSince) / 1000 : null;
+      const elapsed = running ?? (open.banked?.minutes ?? 0) * 60;
+      const sessionSeconds = open.chargingSeconds + (running ?? 0);
+      const b = ownBreakdown(sent, open.before, sessionSeconds, elapsed);
+      const matches = (seconds: number) => breakdownMatches(b.chargingMinutes, seconds);
       const counted = b.chargingMinutes * 60;
       const totals = totalsOf(b);
 
@@ -450,7 +477,7 @@ export class ChargingMonitor {
         // word on the stretch just finished: it replaces what that stretch had
         // (a re-send repeats it) instead of adding a second copy of it.
         const banked = open.banked;
-        if (!banked || !matches(banked.minutes * 60)) return;
+        if (!banked || !matches(elapsed)) return;
         if (b.totalKwh + STRETCH_RESTART_SLACK_KWH < banked.totals.energyKwh) return;
         // A message that carries no range says nothing about it, so the stretch
         // keeps what it had rather than losing it.
@@ -470,8 +497,6 @@ export class ChargingMonitor {
       // and restarted would otherwise never take another breakdown. A stretch
       // resumed after a transient error can keep the counter running instead,
       // reporting the whole session's minutes and totals.
-      const elapsed = (this.now() - open.chargingSince) / 1000;
-      const sessionSeconds = open.chargingSeconds + elapsed;
       const stretchMatch = matches(elapsed);
       const sessionMatch = matches(sessionSeconds);
       if (!stretchMatch && !sessionMatch) return;
@@ -543,7 +568,11 @@ export class ChargingMonitor {
     }
 
     const [last] = await this.db
-      .select({ id: chargingSessions.id, chargingSeconds: chargingSessions.chargingSeconds })
+      .select({
+        id: chargingSessions.id,
+        startedAt: chargingSessions.startedAt,
+        chargingSeconds: chargingSessions.chargingSeconds,
+      })
       .from(chargingSessions)
       .where(
         and(
@@ -554,7 +583,10 @@ export class ChargingMonitor {
       )
       .orderBy(desc(chargingSessions.startedAt))
       .limit(1);
-    if (!last || last.chargingSeconds == null || !matches(last.chargingSeconds)) return;
+    if (!last || last.chargingSeconds == null) return;
+    const before = await this.loadBreakdownBefore(vehicleId, last.startedAt.getTime());
+    const b = ownBreakdown(sent, before, last.chargingSeconds);
+    if (!breakdownMatches(b.chargingMinutes, last.chargingSeconds)) return;
     // A finished session keeps what it has (e.g. from Rivian's history): after
     // a pause this message covers only the last stretch.
     await this.db
@@ -576,9 +608,24 @@ export class ChargingMonitor {
   ): Promise<{ id: number; from: number; to: number } | null> {
     const open = this.openSessions.get(vehicleId);
     if (open) {
+      // The graph can still hold the plug-in's earlier charge, which keeps its own bars.
+      const [previous] = await this.db
+        .select({ endedAt: chargingSessions.endedAt })
+        .from(chargingSessions)
+        .where(
+          and(
+            eq(chargingSessions.vehicleId, vehicleId),
+            lte(chargingSessions.endedAt, new Date(open.startedAt)),
+          ),
+        )
+        .orderBy(desc(chargingSessions.endedAt))
+        .limit(1);
       return {
         id: open.id,
-        from: open.startedAt - GRAPH_LOOKBACK_MS,
+        from: Math.max(
+          open.startedAt - GRAPH_LOOKBACK_MS,
+          previous?.endedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
+        ),
         to: this.now() + GRAPH_CLOCK_SLACK_MS,
       };
     }
@@ -946,11 +993,13 @@ export class ChargingMonitor {
       stretch: NO_TOTALS,
       stretchMinutes: 0,
       banked: null,
+      before: await this.loadBreakdownBefore(vehicleId, init.startedAt),
       hasBreakdown: false,
     };
     this.openSessions.set(vehicleId, open);
     this.liveState(vehicleId).forgetSessionReadings(init.startedAt);
     this.log.info({ vehicleId }, 'charging session started');
+    this.onSessionStarted?.(vehicleId);
     return open;
   }
 
@@ -972,6 +1021,9 @@ export class ChargingMonitor {
         chargingSeconds: open.chargingSeconds,
         chargingSince: null,
         ...(soc !== null ? { endSoc: soc } : {}),
+        // Rivian doesn't always graph a charge; the app's own samples have its power.
+        avgPowerKw: sql`COALESCE(${chargingSessions.avgPowerKw}, (SELECT AVG(power_kw) FROM charging_curve_points WHERE session_id = ${open.id} AND source = 'observed' AND power_kw > 0))`,
+        maxPowerKw: sql`COALESCE(${chargingSessions.maxPowerKw}, (SELECT MAX(power_kw) FROM charging_curve_points WHERE session_id = ${open.id} AND source = 'observed'))`,
       })
       .where(eq(chargingSessions.id, open.id));
     this.openSessions.delete(vehicleId);
@@ -1244,24 +1296,33 @@ export class ChargingMonitor {
     // The row holds the sum, not how it splits into stretches. The last
     // breakdown received says what the newest stretch had when the row was
     // written, so the rest of the row is the stretches before it.
-    const stored = await latestParallax(this.db, vehicleId, chargeBreakdown);
+    const latest = await latestParallax(this.db, vehicleId, chargeBreakdown);
+    const before = await this.loadBreakdownBefore(vehicleId, startedAt);
     // Rivian re-sends the previous session's breakdown on subscribe: a stretch
     // can't have counted more minutes than the session had charged by then.
-    const storedAt = stored?.at.getTime() ?? 0;
+    const storedAt = latest?.at.getTime() ?? 0;
     const chargedBy =
       (leftover.chargingSeconds ?? 0) + (since !== null ? Math.max(0, storedAt - since) / 1000 : 0);
+    const stored =
+      latest &&
+      ownBreakdown(
+        latest.value,
+        before,
+        chargedBy,
+        since !== null ? (storedAt - since) / 1000 : chargedBy,
+      );
     const last =
       stored &&
       storedAt >= startedAt &&
-      stored.value.chargingMinutes * 60 <= chargedBy + BREAKDOWN_MATCH_MIN_S
+      stored.chargingMinutes * 60 <= chargedBy + BREAKDOWN_MATCH_MIN_S
         ? stored
         : null;
     const running =
       last &&
       since !== null &&
       storedAt >= since &&
-      breakdownMatches(last.value.chargingMinutes, (storedAt - since) / 1000)
-        ? last.value
+      breakdownMatches(last.chargingMinutes, (storedAt - since) / 1000)
+        ? last
         : null;
     this.openSessions.set(vehicleId, {
       id: leftover.id,
@@ -1279,9 +1340,8 @@ export class ChargingMonitor {
       // Paused, the last breakdown was the newest stretch's, so its closing
       // message can still replace it.
       banked:
-        last && since === null
-          ? { minutes: last.value.chargingMinutes, totals: totalsOf(last.value) }
-          : null,
+        last && since === null ? { minutes: last.chargingMinutes, totals: totalsOf(last) } : null,
+      before,
       hasBreakdown: last !== null,
     });
     this.log.info({ vehicleId }, 'charging session resumed');

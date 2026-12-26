@@ -147,7 +147,7 @@ class LookupsOff extends Error {}
  * whose lookup fails stays pending and is retried on the next pass. While
  * lookups are turned off, nothing is sent and drives stay pending.
  *
- * Also names imported charges, which come with a position and nothing to
+ * Also names charges, live or imported, that have a position and nothing to
  * call it, in the same queue so everything stays within Nominatim's limit.
  * One at a saved location or wall charger is already named by it, so it's
  * neither sent nor marked done: it needs a lookup if that location goes.
@@ -184,7 +184,17 @@ export class DrivePlaces {
     await this.queueSessions();
   }
 
-  /** Imported charges with nothing to call them, newest first. */
+  /** Queues charges recorded since `start` that have nothing to call them. Never throws. */
+  async enqueueCharges(): Promise<void> {
+    if (this.stopped || !this.enabled) return;
+    try {
+      await this.queueSessions();
+    } catch (err) {
+      this.log.warn({ err }, 'could not list charges for place lookups');
+    }
+  }
+
+  /** Charges with nothing to call them, newest first. */
   private async queueSessions(): Promise<void> {
     const [pending, locations, boxes] = await Promise.all([
       this.db
@@ -192,7 +202,7 @@ export class DrivePlaces {
         .from(chargingSessions)
         .where(
           and(
-            inArray(chargingSessions.source, ['electrafi', 'roamer']),
+            inArray(chargingSessions.source, ['live', 'live+rivian', 'electrafi', 'roamer']),
             isNull(chargingSessions.placesCheckedAt),
             isNull(chargingSessions.vendor),
             isNull(chargingSessions.city),

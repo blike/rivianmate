@@ -37,6 +37,7 @@ import { type OrderDiagnostics, type OrderJourney, OrderTracker } from './order-
 import { DriveDetector } from './drive-detector.js';
 import { Drivers } from './drivers.js';
 import { HistoryKeys } from './history-keys.js';
+import { breakdownBefore } from './breakdown-before.js';
 import type { DrivePlaces } from './drive-places.js';
 import type { DriveWeather } from './drive-weather.js';
 import { LocationWriter } from './location-writer.js';
@@ -453,6 +454,9 @@ export class VehicleMonitor {
     chargeHistory.onAuthFailure = () => void this.handleAuthFailure();
     this.chargeHistory = chargeHistory;
     chargingMonitor.onSessionEnded = () => chargeHistory.scheduleAfterSession();
+    chargingMonitor.onSessionStarted = () => void this.drivePlaces?.enqueueCharges();
+    chargingMonitor.breakdownBefore = (vehicleId, startedAt) =>
+      breakdownBefore(this.db, this.parallaxArchive, vehicleId, startedAt);
     chargingMonitor.setVehicles(this.vehicles.map((v) => v.id));
 
     const stream = connection.stream;

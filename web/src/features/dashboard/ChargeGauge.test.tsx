@@ -55,6 +55,16 @@ describe('ChargeGauge', () => {
     );
   });
 
+  it('draws the line on the limit when the label shifts to stay inside', () => {
+    const { rerender } = render(<ChargeGauge level={41} limit={100} charging />);
+    const mark = (text: string) => screen.getByText(text).parentElement!.className;
+    expect(mark('Limit 100%')).toContain('items-end');
+    rerender(<ChargeGauge level={41} limit={70} charging />);
+    expect(mark('Limit 70%')).toContain('items-center');
+    rerender(<ChargeGauge level={2} limit={5} charging />);
+    expect(mark('Limit 5%')).toContain('items-start');
+  });
+
   it('gives a verdict without a limit the band a lone label needs', () => {
     render(<ChargeGauge level={61} limit={null} charging={false} verdict="cold" />);
     expect(meter().className).toContain('pt-6');

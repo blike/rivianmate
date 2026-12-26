@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sinceLabel, statusSentence, stillAtDriveEnd } from './status';
+import type { ChargingSessionDto, DriveDto } from '../../api/client';
+import { pluggedInPlace, sinceLabel, statusSentence, stillAtDriveEnd } from './status';
 
 const now = new Date(2026, 9, 18, 15, 0).getTime();
 
@@ -80,6 +81,30 @@ describe('stillAtDriveEnd', () => {
     expect(stillAtDriveEnd(drive, null)).toBe(true);
     expect(stillAtDriveEnd({ endLat: null, endLon: null }, { lat: 33.05, lon: -117.24 })).toBe(
       true,
+    );
+  });
+});
+
+describe('pluggedInPlace', () => {
+  const charge = {
+    endedAt: null,
+    chargerType: null,
+    vendor: null,
+    chargerId: null,
+    city: null,
+    location: null,
+    isHome: false,
+  } as unknown as ChargingSessionDto;
+  const drive = {
+    endedAt: '2026-12-25T22:42:00Z',
+    end: { label: '1 Main Street, Austin', isHome: false, unnamed: false, locationId: null },
+  } as unknown as DriveDto;
+
+  it('says where the drive there ended until the charge has a name', () => {
+    expect(pluggedInPlace(charge, drive, null)?.label).toBe('1 Main Street, Austin');
+    expect(pluggedInPlace(charge, null, null)).toBeNull();
+    expect(pluggedInPlace({ ...charge, city: 'Austin, TX' }, drive, null)?.label).toBe(
+      'Austin, TX',
     );
   });
 });
