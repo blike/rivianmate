@@ -86,14 +86,14 @@ interface OpenSession {
   /** When charging last stopped, while the charge is paused. */
   pausedAt: number | null;
   /**
-   * Rivian's totals for the stretches already finished: each counter restarts
-   * at 0 when charging restarts, so a session's total is this plus the stretch
-   * in progress (`stretch`).
+   * The totals counted before the stretch in progress: each finished stretch's
+   * own where its counter restarted, and nothing where a counter ran on across
+   * the pause and `stretch` holds the whole session.
    */
   finished: StretchTotals;
-  /** Rivian's totals for the stretch in progress, as last reported. */
+  /** What the stretch in progress has added over `finished`, as last reported. */
   stretch: StretchTotals;
-  /** Minutes Rivian had counted into `stretch` when it last reported. */
+  /** Minutes Rivian's counter had reached for `stretch` when it last reported. */
   stretchMinutes: number;
   /**
    * The last stretch banked into `finished`, kept so that a message arriving
@@ -451,19 +451,47 @@ export class ChargingMonitor {
 
       // The counter restarts with each stretch, so it is the stretch in progress
       // it has to match, not the session's charging time: a session that paused
-      // and restarted would otherwise never take another breakdown.
-      if (!matches((this.now() - open.chargingSince) / 1000)) return;
+      // and restarted would otherwise never take another breakdown. A stretch
+      // resumed after a transient error can keep the counter running instead,
+      // reporting the whole session's minutes and totals.
+      const elapsed = (this.now() - open.chargingSince) / 1000;
+      const sessionSeconds = open.chargingSeconds + elapsed;
+      const stretchMatch = matches(elapsed);
+      const sessionMatch = matches(sessionSeconds);
+      if (!stretchMatch && !sessionMatch) return;
+      // A first stretch shorter than the match tolerance leaves both readings
+      // inside it; the nearer one is the counter the message speaks for.
+      const continuing =
+        sessionMatch &&
+        (!stretchMatch || Math.abs(counted - sessionSeconds) < Math.abs(counted - elapsed));
       // Within one stretch the counter only grows, so a message behind what this
       // stretch has already reported is an older one, not a new reading.
       if (open.stretchMinutes > 0 && counted < open.stretchMinutes * 60 - 60) return;
+      const soFar = addTotals(open.finished, open.stretch);
+      // A counter that runs on reports the whole session, so it is a later
+      // reading than what is counted: an equal or lower one is a re-send.
+      if (continuing && totals.energyKwh <= soFar.energyKwh) return;
 
       open.hasBreakdown = true;
-      open.stretch = {
-        ...totals,
-        // A message without a range says nothing about it, so the stretch keeps
-        // the one it had rather than banking a zero for it later.
-        rangeAddedKm: b.rangeAddedKm ?? open.stretch.rangeAddedKm,
-      };
+      if (continuing) {
+        // The message holds the whole session, so it takes the place of every
+        // stretch counted so far and leaves the closing message one stretch to
+        // replace.
+        open.finished = NO_TOTALS;
+        open.stretch = {
+          ...totals,
+          // A message without a range says nothing about it, so the session
+          // keeps the range it already had.
+          rangeAddedKm: b.rangeAddedKm ?? soFar.rangeAddedKm,
+        };
+      } else {
+        open.stretch = {
+          ...totals,
+          // A message without a range says nothing about it, so the stretch keeps
+          // the one it had rather than banking a zero for it later.
+          rangeAddedKm: b.rangeAddedKm ?? open.stretch.rangeAddedKm,
+        };
+      }
       open.stretchMinutes = b.chargingMinutes;
       const sum = addTotals(open.finished, open.stretch);
 
