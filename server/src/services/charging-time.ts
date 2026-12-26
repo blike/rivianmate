@@ -70,21 +70,27 @@ export const breakdownMatches = (minutes: number, chargingSeconds: number) =>
 /**
  * A breakdown's figures for one charge alone. Raising the limit after a charge
  * completes starts a second one without unplugging, and Rivian's counters can
- * carry on from the first instead of starting over. `before` is the last
- * breakdown from before the charge started: its figures are taken off when
- * that fits the time charged (`chargingSeconds`) better than the message as sent.
+ * carry on from the first instead of starting over. `before` is the first
+ * one's last breakdown. A counter that carried on covers the whole session, so
+ * its figures are taken off when what's left fits the session's charging time
+ * better than the message as sent fits that or the stretch in progress.
  */
 export function ownBreakdown(
   b: ChargeBreakdown,
   before: ChargeBreakdown | null,
-  chargingSeconds: number,
+  sessionSeconds: number,
+  stretchSeconds = sessionSeconds,
 ): ChargeBreakdown {
   // Not past what came before: a re-send of it, or a counter that started over.
   if (!before || b.chargingMinutes <= before.chargingMinutes || b.totalKwh < before.totalKwh)
     return b;
   const chargingMinutes = b.chargingMinutes - before.chargingMinutes;
-  const off = (minutes: number) => Math.abs(minutes * 60 - chargingSeconds);
-  if (off(b.chargingMinutes) <= off(chargingMinutes)) return b;
+  const off = (minutes: number, seconds: number) => Math.abs(minutes * 60 - seconds);
+  const asSent = Math.min(
+    off(b.chargingMinutes, sessionSeconds),
+    off(b.chargingMinutes, stretchSeconds),
+  );
+  if (asSent <= off(chargingMinutes, sessionSeconds)) return b;
   const less = (now: number, then: number) => Math.max(0, now - then);
   return {
     ...b,

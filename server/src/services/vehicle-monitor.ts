@@ -9,11 +9,9 @@ import {
   LEGACY_PREFERRED_FIELDS,
   PARALLAX_CORE_TOPICS,
   PARALLAX_STATE_FIELDS,
-  RVM_CHARGE_BREAKDOWN,
   activeProfile,
   chargingTimeWindow,
   chargingWindowSchedule,
-  decodeChargeBreakdown,
   messageTime,
   tripInfo,
   vehicleSupportsParallax,
@@ -39,6 +37,7 @@ import { type OrderDiagnostics, type OrderJourney, OrderTracker } from './order-
 import { DriveDetector } from './drive-detector.js';
 import { Drivers } from './drivers.js';
 import { HistoryKeys } from './history-keys.js';
+import { breakdownBefore } from './breakdown-before.js';
 import type { DrivePlaces } from './drive-places.js';
 import type { DriveWeather } from './drive-weather.js';
 import { LocationWriter } from './location-writer.js';
@@ -456,14 +455,8 @@ export class VehicleMonitor {
     this.chargeHistory = chargeHistory;
     chargingMonitor.onSessionEnded = () => chargeHistory.scheduleAfterSession();
     chargingMonitor.onSessionStarted = () => void this.drivePlaces?.enqueueCharges();
-    chargingMonitor.breakdownBefore = async (vehicleId, at) => {
-      const message = await this.parallaxArchive.latestAtOrBefore(
-        vehicleId,
-        RVM_CHARGE_BREAKDOWN,
-        at,
-      );
-      return message && decodeChargeBreakdown(message.payload);
-    };
+    chargingMonitor.breakdownBefore = (vehicleId, startedAt) =>
+      breakdownBefore(this.db, this.parallaxArchive, vehicleId, startedAt);
     chargingMonitor.setVehicles(this.vehicles.map((v) => v.id));
 
     const stream = connection.stream;
