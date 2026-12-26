@@ -323,6 +323,22 @@
           "mappings": [
             {
               "options": {
+                "engaged": {
+                  "color": "green",
+                  "text": "Armed"
+                },
+                "enabled": {
+                  "color": "blue",
+                  "text": "Standby"
+                },
+                "disabled": {
+                  "color": "orange",
+                  "text": "Off"
+                },
+                "faulted": {
+                  "color": "red",
+                  "text": "Faulted"
+                },
                 "locked": {
                   "color": "green",
                   "text": "Locked"
@@ -376,13 +392,13 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT data->'gearGuardLocked'->>'value' AS \"value\" FROM (SELECT jsonb_object_agg(f.name, jsonb_build_object('value', COALESCE(to_jsonb(l.num), to_jsonb(l.value)), 'timeStamp', l.at)) AS data FROM state_fields f JOIN (SELECT DISTINCT ON (c.field_id) c.field_id, c.num, c.value, c.at FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) ORDER BY c.field_id, c.at DESC) l ON l.field_id = f.id) s",
+          "rawSql": "SELECT lower(COALESCE(data->'gearGuardVideoStatus'->>'value', data->'gearGuardLocked'->>'value')) AS \"value\" FROM (SELECT jsonb_object_agg(f.name, jsonb_build_object('value', COALESCE(to_jsonb(l.num), to_jsonb(l.value)), 'timeStamp', l.at)) AS data FROM state_fields f JOIN (SELECT DISTINCT ON (c.field_id) c.field_id, c.num, c.value, c.at FROM state_changes c WHERE c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicle:sqlstring}) ORDER BY c.field_id, c.at DESC) l ON l.field_id = f.id) s",
           "refId": "A"
         }
       ],
       "title": "Gear Guard",
       "type": "stat",
-      "description": "Gear Guard state. An R2 does not report it, so this reads Not reported."
+      "description": "Gear Guard video status, as in the app: Armed when locked and watching, Standby when on but unlocked, Off when turned off. Vehicles without a video status show the Gear Guard lock state. An R2 reports it in versions after v0.13.0."
     },
     {
       "datasource": {
