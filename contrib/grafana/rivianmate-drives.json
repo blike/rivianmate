@@ -310,6 +310,225 @@
       },
       "fieldConfig": {
         "defaults": {
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 2,
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[mi/kWh\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: mi/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[kWh/100 km\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: kWh/100 km"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 4
+      },
+      "id": 208,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CASE WHEN '${dist}' = 'km' THEN k * 100 / km ELSE km * 0.621371 / k END AS \"value [${eff_u}]\" FROM (SELECT SUM(distance_km) AS km, SUM(((start_battery - end_battery) * battery_capacity_kwh / 100)) AS k FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND distance_km >= 0.1 AND start_battery > end_battery AND battery_capacity_kwh > 0) t WHERE k > 0",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Efficiency (est.)",
+      "type": "stat",
+      "description": "All drives with battery use, weighted by distance. From battery % used x pack capacity, so energy lost while charging is not counted and it reads higher than a window sticker, which includes it."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 4
+      },
+      "id": 209,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (km * 0.621371 / k) * 33.7 AS value FROM (SELECT SUM(distance_km) AS km, SUM(((start_battery - end_battery) * battery_capacity_kwh / 100)) AS k FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND distance_km >= 0.1 AND start_battery > end_battery AND battery_capacity_kwh > 0) t WHERE k > 0",
+          "refId": "A"
+        }
+      ],
+      "title": "MPGe (est.)",
+      "type": "stat",
+      "description": "Miles per gallon equivalent: mi/kWh x 33.7 kWh, the energy in a gallon of gas. From battery % used x pack capacity, so energy lost while charging is not counted and it reads higher than a window sticker, which includes it."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1,
+          "noValue": "Set an electricity price"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 4
+      },
+      "id": 210,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (SELECT CASE WHEN trim(x) ~ '^([0-9]+[.]?[0-9]*|[.][0-9]+)$' THEN trim(x)::numeric END FROM (SELECT ${gas_price:sqlstring}::text AS x) i) * (km * 0.621371 / k)::numeric / NULLIF(COALESCE((SELECT CASE WHEN trim(x) ~ '^([0-9]+[.]?[0-9]*|[.][0-9]+)$' THEN trim(x)::numeric END FROM (SELECT ${kwh_price:sqlstring}::text AS x) i), (SELECT rate_per_kwh FROM saved_locations WHERE is_home ORDER BY id LIMIT 1)), 0)::numeric AS value FROM (SELECT SUM(distance_km) AS km, SUM(((start_battery - end_battery) * battery_capacity_kwh / 100)) AS k FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND distance_km >= 0.1 AND start_battery > end_battery AND battery_capacity_kwh > 0) t WHERE k > 0",
+          "refId": "A"
+        }
+      ],
+      "title": "Same Cost as a Gas Car at (mpg, est.)",
+      "type": "stat",
+      "description": "Miles a gas car would need per gallon to cost the same per mile: gas price x mi/kWh / electricity price. Set both prices at the top; with no electricity price, the home location's rate is used. Charging at other prices and energy lost while charging are not counted."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
           "custom": {
             "align": "auto",
             "filterable": true
@@ -457,7 +676,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 4
+        "y": 8
       },
       "id": 205,
       "options": {
@@ -527,7 +746,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 17
       },
       "id": 206,
       "options": {
@@ -578,7 +797,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 13
+        "y": 17
       },
       "id": 207,
       "options": {
@@ -606,6 +825,212 @@
       ],
       "title": "Battery Used per Drive",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[mi/kWh\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: mi/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*\\[kWh/100 km\\]$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: kWh/100 km"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Each drive .*"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 6
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Last 10 drives .*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      },
+      "id": 211,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT started_at AS time, CASE WHEN '${dist}' = 'km' THEN k * 100 / distance_km ELSE distance_km * 0.621371 / k END AS \"Each drive [${eff_u}]\", CASE WHEN '${dist}' = 'km' THEN k10 * 100 / km10 ELSE km10 * 0.621371 / k10 END AS \"Last 10 drives [${eff_u}]\" FROM (SELECT started_at, distance_km, ((start_battery - end_battery) * battery_capacity_kwh / 100) AS k, SUM(distance_km) OVER w AS km10, SUM(((start_battery - end_battery) * battery_capacity_kwh / 100)) OVER w AS k10 FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND distance_km >= 0.1 AND start_battery > end_battery AND battery_capacity_kwh > 0 WINDOW w AS (ORDER BY started_at ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)) t WHERE $__timeFilter(started_at) ORDER BY started_at",
+          "refId": "A"
+        }
+      ],
+      "title": "Efficiency per Drive (est.)",
+      "type": "timeseries",
+      "description": "Points are single drives; short ones are noisy. The line is the last 10 drives together, weighted by distance. From battery % used x pack capacity, so energy lost while charging is not counted and it reads higher than a window sticker, which includes it."
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "spanNulls": true
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^MPGe$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Same cost.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      },
+      "id": 212,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT started_at AS time, (km10 * 0.621371 / k10) * 33.7 AS \"MPGe\", (SELECT CASE WHEN trim(x) ~ '^([0-9]+[.]?[0-9]*|[.][0-9]+)$' THEN trim(x)::numeric END FROM (SELECT ${gas_price:sqlstring}::text AS x) i) * (km10 * 0.621371 / k10)::numeric / NULLIF(COALESCE((SELECT CASE WHEN trim(x) ~ '^([0-9]+[.]?[0-9]*|[.][0-9]+)$' THEN trim(x)::numeric END FROM (SELECT ${kwh_price:sqlstring}::text AS x) i), (SELECT rate_per_kwh FROM saved_locations WHERE is_home ORDER BY id LIMIT 1)), 0)::numeric AS \"Same cost as a gas car at (mpg)\" FROM (SELECT started_at, distance_km, ((start_battery - end_battery) * battery_capacity_kwh / 100) AS k, SUM(distance_km) OVER w AS km10, SUM(((start_battery - end_battery) * battery_capacity_kwh / 100)) OVER w AS k10 FROM drives WHERE vehicle_id=${vehicle:sqlstring} AND COALESCE(driver_id, 0)::text IN (${driver:sqlstring}) AND distance_km >= 0.1 AND start_battery > end_battery AND battery_capacity_kwh > 0 WINDOW w AS (ORDER BY started_at ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)) t WHERE $__timeFilter(started_at) ORDER BY started_at",
+          "refId": "A"
+        }
+      ],
+      "title": "MPGe & Gas Cost Equivalent, Last 10 Drives (est.)",
+      "type": "timeseries",
+      "description": "MPGe compares energy: mi/kWh x 33.7. The other line compares cost. Miles a gas car would need per gallon to cost the same per mile: gas price x mi/kWh / electricity price. Set both prices at the top; with no electricity price, the home location's rate is used. Charging at other prices and energy lost while charging are not counted."
     }
   ],
   "refresh": "1m",
@@ -761,6 +1186,46 @@
         "skipUrlSync": false,
         "sort": 0,
         "type": "query"
+      },
+      {
+        "current": {
+          "text": "4",
+          "value": "4"
+        },
+        "description": "Price of a gallon of gas, for the gas cost comparison.",
+        "hide": 0,
+        "label": "Gas price / gal",
+        "name": "gas_price",
+        "options": [
+          {
+            "selected": true,
+            "text": "4",
+            "value": "4"
+          }
+        ],
+        "query": "4",
+        "skipUrlSync": false,
+        "type": "textbox"
+      },
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Price of a kWh, for the gas cost comparison. Empty uses the home location's rate.",
+        "hide": 0,
+        "label": "Electricity / kWh",
+        "name": "kwh_price",
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "query": "",
+        "skipUrlSync": false,
+        "type": "textbox"
       }
     ]
   }
