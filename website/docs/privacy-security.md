@@ -33,6 +33,7 @@ RivianMate connects to:
 | [Nominatim](https://nominatim.org/) (OpenStreetMap) | Addresses for where drives start and end, and charges away from saved places; place search when saving a location | Yes      |
 | [Open-Meteo](https://open-meteo.com/)               | The weather on each drive                                                                                         | Yes      |
 | Discord or your Apprise server                      | Notifications, if you set them up                                                                                 | Yes      |
+| A language model you choose                         | Ask Gary, if you turn it on                                                                                       | Yes      |
 
 Choose address and weather lookups during setup, or later under **Settings → General → Outside
 services**:
@@ -44,6 +45,27 @@ services**:
   weather.
 
 Neither sends your account, name or vehicle details. Place search runs only when you search.
+
+**[Ask Gary](./configuration/ask-gary.md)** is off until you choose a model under **Settings → Ask
+Gary**. It works with any OpenAI-compatible API, so the model can run on your own network.
+RivianMate sends it:
+
+- Your question, and the earlier questions and answers in the same conversation.
+- Today's date, and the first and last dates you have drives, charges and readings for.
+- The figures looked up to answer: dates, part of the day, distances, durations, drive modes,
+  energy, efficiency, costs, outside temperature, height climbed and descended, battery, range and
+  tire readings, charge limit, odometer, software version, when the vehicle last reported, and
+  whether charging was at home. "Data used" under each answer shows these.
+
+**Include places and names** adds where drives started and ended and where you charged, with
+addresses and towns, start times, saved places, driver names, and your vehicle's name. It's on by
+default for a model on your own network and off for any other, and you can change it either way.
+When off, none of these are sent. RivianMate goes by the server's address, so turn it off if a
+server on your network passes questions on to a cloud service.
+
+Coordinates, the routes you took, your VIN and your Rivian account are never looked up. Anything you
+type in a question is sent as you typed it. The model can only ask for a fixed set of figures, read
+in transactions that PostgreSQL refuses to write in. Conversations aren't saved.
 
 ## Hardening checklist
 

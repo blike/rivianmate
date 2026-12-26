@@ -80,6 +80,16 @@ export function HealthIcon() {
   );
 }
 
+/** A question in a speech bubble. */
+export function AskIcon() {
+  return (
+    <Icon>
+      <path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 4v-4h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" />
+      <path d="M10 8.9a2 2 0 1 1 2.8 1.85c-.5.2-.8.5-.8 1M12 13.8h.01" />
+    </Icon>
+  );
+}
+
 export function SettingsIcon() {
   return (
     <Icon>
