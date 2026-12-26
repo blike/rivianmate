@@ -1,5 +1,5 @@
 import type { ChargingSessionDto, DriveDto } from '../../api/client';
-import { chargerLabel } from '../../lib/charging';
+import { chargerLabel, hasChargerLabel } from '../../lib/charging';
 import type { ActivityKind } from '../../lib/vehicleStatus';
 import { clock, shortDate } from '../../lib/format';
 import { haversineKm } from '../../lib/geo';
@@ -61,7 +61,8 @@ export function pluggedInPlace(
   const chargedHere =
     latest &&
     (!latest.endedAt || (pluggedInAt != null && Date.parse(latest.endedAt) >= pluggedInAt));
-  if (chargedHere) {
+  // A charge with nothing to call it yet is where the drive there ended.
+  if (chargedHere && hasChargerLabel(latest)) {
     return { label: chargerLabel(latest), isHome: latest.isHome, saved: latest.location != null };
   }
   const end = lastDrive?.endedAt ? lastDrive.end : null;

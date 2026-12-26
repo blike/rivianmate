@@ -540,6 +540,44 @@ describe.skipIf(!url)('DriveDetector with Postgres', () => {
       expect(await maxSpeeds(handle.db, [id])).toEqual(new Map([[id, 94]]));
     });
 
+    it('ignores a reading no Rivian could reach, at a drive edge or before a gap', async () => {
+      // Measured on the car: the first fix of a drive claimed 862 km/h and a
+      // fix before a 56-second gap claimed 445 km/h. Neither has a neighbour
+      // on both sides, so only the speed itself rules them out.
+      const first = await drive([862, 24, 24, 24], { ground: 20 });
+      const gap = await drive([26, 445, 24], {
+        ground: [49, 24],
+        steps: [5, 56],
+        from: '2026-11-14T16:00:00Z',
+      });
+      expect(await maxSpeeds(handle.db, [first, gap])).toEqual(
+        new Map([
+          [first, 24],
+          [gap, 26],
+        ]),
+      );
+      // The speed chart leaves them out as well.
+      expect(await speedSpikes(handle.db, first)).toEqual(
+        new Set([Date.parse('2026-11-14T12:51:00Z')]),
+      );
+      expect(await speedSpikes(handle.db, gap)).toEqual(
+        new Set([Date.parse('2026-11-14T16:00:05Z')]),
+      );
+    });
+
+    it('keeps a reading at the limit and drops one above it', async () => {
+      const at = await drive([241, 241, 241], { from: '2026-11-14T18:00:00Z' });
+      const over = await drive([242, 242, 242], { from: '2026-11-14T20:00:00Z' });
+      expect(await maxSpeeds(handle.db, [at, over])).toEqual(new Map([[at, 241]]));
+      expect(await speedSpikes(handle.db, over)).toEqual(
+        new Set([
+          Date.parse('2026-11-14T20:00:00Z'),
+          Date.parse('2026-11-14T20:00:05Z'),
+          Date.parse('2026-11-14T20:00:10Z'),
+        ]),
+      );
+    });
+
     it('keeps a reading only one side of it can measure', async () => {
       // Measured on the car: pulling away, the fix after the last reading came
       // a minute later; the ground behind it lags, and alone it can't tell

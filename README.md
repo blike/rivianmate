@@ -306,8 +306,8 @@ RivianMate connects to these outside services:
 
 - **Rivian**, for vehicle data and sign-in.
 - **[OpenFreeMap](https://openfreemap.org/)**, for map tiles.
-- **OpenStreetMap's [Nominatim](https://nominatim.org/)**, for drive addresses, and for place search
-  when you save a location.
+- **OpenStreetMap's [Nominatim](https://nominatim.org/)**, for drive and charge addresses, and for
+  place search when you save a location.
 - **[Open-Meteo](https://open-meteo.com/)**, for the weather on each drive.
 - **Your TeslaMate database**, read-only, if you add one.
 - **A language model you choose**, if you turn on Ask Gary: one on your own network, or a service

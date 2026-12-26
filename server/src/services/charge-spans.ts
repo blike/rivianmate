@@ -94,15 +94,17 @@ export function chargingWindow(
  * When the vehicle was plugged in, if it is now: its first recorded
  * connected status since it was last recorded unplugged. Charging and
  * pausing change the status too, so the latest change alone won't do.
- * Null when the latest status isn't connected or none is recorded.
+ * Null when the latest status isn't connected or none is recorded. `by`
+ * reads it as it stood then.
  */
-export async function pluggedInAt(db: Db, vehicleId: string): Promise<Date | null> {
+export async function pluggedInAt(db: Db, vehicleId: string, by?: Date): Promise<Date | null> {
   const rows = await db.execute<{ at: string | Date | null }>(sql`
     WITH status AS (
       SELECT c.at, c.value FROM state_changes c
       JOIN state_fields f ON f.id = c.field_id
       WHERE f.name = 'chargerStatus'
         AND c.vehicle_seq = (SELECT seq FROM vehicles WHERE id = ${vehicleId})
+        ${by ? sql`AND c.at <= ${by.toISOString()}::timestamptz` : sql``}
     )
     SELECT min(at) AS at FROM status
     WHERE value LIKE 'chrgr_sts_connected%'

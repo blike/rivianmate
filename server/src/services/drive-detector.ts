@@ -648,6 +648,11 @@ const SPEED_SPAN_MAX_S = 10;
  */
 const SPEED_SPAN_FACTOR = 1.15;
 const SPEED_SPAN_SLACK_KMH = 5;
+/**
+ * No Rivian drives faster than about 150 mph. A reading above this (km/h) is
+ * wrong whatever its neighbours say.
+ */
+const SPEED_MAX_KMH = 241;
 
 /**
  * Every speed reading of the drives, flagged `is_spike` when it is impossible
@@ -662,7 +667,8 @@ const SPEED_SPAN_SLACK_KMH = 5;
  * other. Both sides must be measurable: a reading next to a long gap, a fix
  * under a second away or one with no position is kept, since one side alone
  * can't tell a spike from hard braking. A ramp is left alone, since it is no
- * faster than the ground ahead of it.
+ * faster than the ground ahead of it. A reading over SPEED_MAX_KMH is a spike
+ * on its own, whatever its neighbours say.
  */
 function checkedSpeeds(driveIds: number[]) {
   const placed = sql.raw('(abs(lat) > 1e-4 OR abs(lon) > 1e-4)');
@@ -698,9 +704,12 @@ function checkedSpeeds(driveIds: number[]) {
     )
     SELECT drive_id, ts, speed_kmh,
            COALESCE(
-             prev_kmh IS NOT NULL AND next_kmh IS NOT NULL
-             AND speed_kmh > LEAST(prev_speed, next_speed)
-             AND speed_kmh > GREATEST(prev_kmh, next_kmh) * ${SPEED_SPAN_FACTOR} + ${SPEED_SPAN_SLACK_KMH},
+             speed_kmh > ${SPEED_MAX_KMH}
+             OR (
+               prev_kmh IS NOT NULL AND next_kmh IS NOT NULL
+               AND speed_kmh > LEAST(prev_speed, next_speed)
+               AND speed_kmh > GREATEST(prev_kmh, next_kmh) * ${SPEED_SPAN_FACTOR} + ${SPEED_SPAN_SLACK_KMH}
+             ),
              false
            ) AS is_spike
     FROM spans

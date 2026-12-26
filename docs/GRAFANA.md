@@ -14,13 +14,13 @@ The dashboards are in [`contrib/grafana/`](../contrib/grafana/).
 | -------------- | ------------------------------------------------------------------------------ |
 | Overview       | Battery, range, odometer, power and charger state, and their history           |
 | Battery Health | Estimated range at 100% charge over time, battery temperature                  |
-| Vampire Drain  | Battery lost while parked and unplugged                                        |
+| Vampire Drain  | Battery lost while parked, overall and per stretch                             |
 | Mileage        | Odometer growth                                                                |
-| Drives         | Drive history with mode, driver and efficiency, and totals; links to details   |
-| Drive Details  | Route, speed, battery, mode, driver and efficiency for one drive               |
+| Drives         | Drive history and totals, efficiency over time, MPGe and gas cost comparison   |
+| Drive Details  | Route, speed, battery and its temperature, and more for one drive              |
 | Drive Stats    | Weekly distance and battery use; time, distance and efficiency by mode, driver |
 | Charging       | Sessions, energy, cost, home against away charging                             |
-| Charge Details | State of charge and power through one session                                  |
+| Charge Details | State of charge, power and pack temperature in a session                       |
 | Charging Curve | Power and state of charge for the latest session                               |
 | Charging Stats | Weekly energy, cost and sessions, cost by saved location                       |
 | Location       | Route map with your saved locations                                            |

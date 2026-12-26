@@ -53,6 +53,14 @@ export function ChargeGauge(props: {
           transform: `translateX(${limit < 8 ? '0' : limit > 92 ? '-100%' : '-50%'})`,
         };
 
+  // The label shifts to stay inside; the line stays on the limit.
+  const lineAt =
+    limit == null || (limit >= 8 && limit <= 92)
+      ? 'items-center'
+      : limit < 8
+        ? 'items-start'
+        : 'items-end';
+
   return (
     <div
       role="meter"
@@ -76,7 +84,7 @@ export function ChargeGauge(props: {
       {limit != null && (
         <div
           aria-hidden
-          className={`absolute ${stacked ? 'top-4' : 'top-0'} bottom-5 flex flex-col items-center`}
+          className={`absolute ${stacked ? 'top-4' : 'top-0'} bottom-5 flex flex-col ${lineAt}`}
           style={marker}
         >
           <span className="text-[11px] leading-4 whitespace-nowrap text-(--text-secondary) tabular-nums">

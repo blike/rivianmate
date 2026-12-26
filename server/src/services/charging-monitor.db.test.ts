@@ -23,6 +23,7 @@ import {
   RVM_CHARGING_GRAPH,
   RVM_SOC_SLIDER,
   RVM_TIME_ESTIMATION,
+  decodeChargeBreakdown,
 } from '../rivian/parallax/index.js';
 import { b64, chargingGraph, float, graphBar, int, message, string } from '../testing/protobuf.js';
 import { ChargingMonitor } from './charging-monitor.js';
@@ -444,6 +445,179 @@ describe.skipIf(!url)('ChargingMonitor with Postgres', () => {
     expect(row!.chargingSeconds).toBe(71 * 60 + 79 * 60);
   });
 
+  /** A charge whose first stretch reports 9.6 kWh in 66 minutes. */
+  async function firstStretch(m: ChargingMonitor) {
+    await note(m, '2026-10-01T23:34:11Z', CHARGING, 'charging_active', 46.8);
+    clock = Date.parse('2026-10-02T00:39:39Z');
+    await m.ingestParallax('v1', breakdown(9.6, 9, 0.6, 66, 57));
+  }
+
+  /**
+   * A transient error stops the charge and it resumes seconds later. The car
+   * means to carry on, and its breakdown counter keeps running across the
+   * pause instead of starting over.
+   */
+  async function resumeCarryingOn(m: ChargingMonitor) {
+    clock = Date.parse('2026-10-02T00:39:49Z');
+    m.noteState('v1', {
+      chargerStatus: { value: PLUGGED, timeStamp: '2026-10-02T00:39:49Z' },
+      chargerState: { value: 'charging_vehicle_error', timeStamp: '2026-10-02T00:39:49Z' },
+      batteryLevel: { value: 57, timeStamp: '2026-10-02T00:39:49Z' },
+      timeToEndOfCharge: { value: 66, timeStamp: '2026-10-02T00:39:49Z' },
+    });
+    await m.ingest('v1', null);
+    clock = Date.parse('2026-10-02T00:40:03Z');
+    await note(m, '2026-10-02T00:40:03Z', CHARGING, 'charging_active', 57);
+  }
+
+  it('adds a resumed stretch whose counter carries on from the pause', async () => {
+    const m = monitor();
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    clock = Date.parse('2026-10-02T00:40:41Z');
+    await m.ingestParallax('v1', breakdown(9.7, 9.1, 0.6, 66, 57));
+    clock = Date.parse('2026-10-02T01:57:43Z');
+    await m.ingestParallax('v1', breakdown(21.7, 20.6, 1.1, 143, 126));
+    m.stop();
+
+    const [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(21.7);
+    expect(row!.packKwh).toBeCloseTo(20.6);
+    expect(row!.thermalKwh).toBeCloseTo(1.1);
+    expect(row!.rangeAddedKm).toBe(126);
+  });
+
+  it('replaces the whole session when a counter that ran on sends its closing message', async () => {
+    const m = monitor();
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    clock = Date.parse('2026-10-02T00:40:41Z');
+    await m.ingestParallax('v1', breakdown(9.7, 9.1, 0.6, 66, 57));
+    clock = Date.parse('2026-10-02T01:57:43Z');
+    await m.ingestParallax('v1', breakdown(21.7, 20.6, 1.1, 143, 126));
+    // The charge ends, and Rivian sends the session's last breakdown again.
+    await note(m, '2026-10-02T01:57:44Z', PLUGGED, 'charging_complete', 70);
+    await m.ingestParallax('v1', breakdown(21.7, 20.6, 1.1, 143, 126));
+    m.stop();
+
+    const [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(21.7);
+    expect(row!.packKwh).toBeCloseTo(20.6);
+    expect(row!.thermalKwh).toBeCloseTo(1.1);
+    expect(row!.rangeAddedKm).toBe(126);
+  });
+
+  it('still takes the closing message when the stop reading comes first', async () => {
+    const m = monitor();
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    clock = Date.parse('2026-10-02T00:40:41Z');
+    await m.ingestParallax('v1', breakdown(9.7, 9.1, 0.6, 66, 57));
+    clock = Date.parse('2026-10-02T01:57:40Z');
+    await m.ingestParallax('v1', breakdown(21.5, 20.4, 1.1, 142, 125));
+    await note(m, '2026-10-02T01:57:44Z', PLUGGED, 'charging_complete', 70);
+    await m.ingestParallax('v1', breakdown(21.7, 20.6, 1.1, 143, 126));
+    m.stop();
+
+    const [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(21.7);
+    expect(row!.rangeAddedKm).toBe(126);
+  });
+
+  it('ignores a re-sent pre-pause message when the counter restarts after the resume', async () => {
+    const m = monitor();
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    clock = Date.parse('2026-10-02T00:40:10Z');
+    await m.ingestParallax('v1', breakdown(9.6, 9, 0.6, 66, 57)); // re-sent
+    // The counter restarted with this stretch, so its own minutes start at 1.
+    clock = Date.parse('2026-10-02T00:41:00Z');
+    await m.ingestParallax('v1', breakdown(0.2, 0.2, 0, 1, 1));
+    m.stop();
+
+    const [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(9.8);
+    expect(row!.rangeAddedKm).toBe(58);
+  });
+
+  it('picks the nearer counter when a short first stretch fits both readings', async () => {
+    // The first stretch lasted 4 minutes, shorter than the 5-minute match
+    // tolerance, so a cumulative message after the resume fits both readings.
+    const m = monitor();
+    await m.start();
+    await note(m, '2026-10-01T19:00:00Z', CHARGING, 'charging_active', 40);
+    clock = Date.parse('2026-10-01T19:04:00Z');
+    await m.ingestParallax('v1', breakdown(0.6, 0.6, 0, 4, 5));
+    await note(m, '2026-10-01T19:04:10Z', PLUGGED, PAUSED, 41);
+    await note(m, '2026-10-01T19:05:00Z', CHARGING, 'charging_active', 41);
+    clock = Date.parse('2026-10-01T19:10:00Z');
+    await m.ingestParallax('v1', breakdown(1.5, 1.5, 0, 9, 12));
+    m.stop();
+
+    const [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(1.5);
+    expect(row!.rangeAddedKm).toBe(12);
+  });
+
+  it('ignores a re-sent message from before the pause and keeps the range', async () => {
+    /** A breakdown with no range, as some of them are. */
+    const noRange = (totalKwh: number, packKwh: number, thermalKwh: number, minutes: number) => ({
+      rvm: RVM_CHARGE_BREAKDOWN,
+      timestamp: null,
+      payload: b64([
+        ...float(1, totalKwh),
+        ...float(2, packKwh),
+        ...float(5, thermalKwh),
+        ...int(6, minutes),
+      ]),
+    });
+    const m = monitor();
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    clock = Date.parse('2026-10-02T00:40:10Z');
+    await m.ingestParallax('v1', breakdown(9.6, 9, 0.6, 66, 57)); // re-sent
+    let [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(9.6);
+    clock = Date.parse('2026-10-02T00:40:41Z');
+    await m.ingestParallax('v1', breakdown(9.7, 9.1, 0.6, 66, 57));
+    clock = Date.parse('2026-10-02T00:41:53Z');
+    await m.ingestParallax('v1', noRange(9.8, 9.2, 0.6, 68));
+    m.stop();
+
+    [row] = await sessions();
+    expect(row!.energyKwh).toBeCloseTo(9.8);
+    expect(row!.rangeAddedKm).toBe(57);
+  });
+
+  it('keeps live power current after a resume while the energy total holds still', async () => {
+    const bus = new LiveBus();
+    const m = monitor(bus);
+    await m.start();
+    await firstStretch(m);
+    await resumeCarryingOn(m);
+    const send = async (at: string, kwh: number, minutes: number, kw: number, sent = at) => {
+      clock = Date.parse(at);
+      await m.ingestParallax('v1', {
+        rvm: RVM_CHARGE_BREAKDOWN,
+        timestamp: Date.parse(sent),
+        payload: b64([...float(1, kwh), ...float(2, kwh), ...int(6, minutes), ...float(9, kw)]),
+      });
+      await m.ingest('v1', null); // drains the queue
+      return bus.latestChargingSession('v1')?.power?.value;
+    };
+    // Re-sent from before the pause: its power is the last stretch's.
+    expect(await send('2026-10-02T00:40:10Z', 9.6, 66, 11, '2026-10-02T00:39:39Z')).toBeUndefined();
+    expect(await send('2026-10-02T00:50:00Z', 11, 76, 7)).toBe(7);
+    expect(await send('2026-10-02T00:50:20Z', 11, 76, 3)).toBe(3);
+    m.stop();
+    expect((await sessions())[0]!.energyKwh).toBeCloseTo(11);
+  });
+
   it("takes a stretch's last word when it arrives after charging stopped", async () => {
     const m = monitor();
     await m.start();
@@ -590,6 +764,140 @@ describe.skipIf(!url)('ChargingMonitor with Postgres', () => {
       expect.closeTo(0.2),
     ]);
     expect(row!.rangeAddedKm).toBe(33);
+  });
+
+  describe('a second charge without unplugging, whose counter carries on', () => {
+    const first = breakdown(28.3, 27.3, 1, 247, 128);
+    const withFirst = () => {
+      const m = monitor();
+      m.breakdownBefore = async () => decodeChargeBreakdown(first.payload);
+      return m;
+    };
+    const expectOwnTotals = (row: Awaited<ReturnType<typeof sessions>>[number]) => {
+      expect(row.energyKwh).toBeCloseTo(10.9);
+      expect(row.packKwh).toBeCloseTo(10.2);
+      expect(row.thermalKwh).toBeCloseTo(0.6);
+      expect(row.rangeAddedKm).toBe(47);
+    };
+
+    it('takes only its own energy, to its closing message', async () => {
+      const m = withFirst();
+      await m.start();
+      await note(m, '2026-10-01T15:41:31Z', CHARGING, 'charging_active', 90.1);
+      await m.ingestParallax('v1', first);
+      expect((await sessions())[0]!.energyKwh).toBeNull();
+      clock = Date.parse('2026-10-01T16:18:55Z');
+      await m.ingestParallax('v1', breakdown(32.6, 31.4, 1.2, 285, 147));
+      expect((await sessions())[0]!.energyKwh).toBeCloseTo(4.3);
+      clock = Date.parse('2026-10-01T17:16:00Z');
+      await m.ingestParallax('v1', breakdown(39.1, 37.4, 1.6, 342, 174));
+      await note(m, '2026-10-01T17:18:16Z', PLUGGED, 'charging_complete', 99.9);
+      await m.ingestParallax('v1', breakdown(39.2, 37.5, 1.6, 344, 175));
+      m.stop();
+      expectOwnTotals((await sessions())[0]!);
+    });
+
+    it('carries on over a restart', async () => {
+      const m = withFirst();
+      await m.start();
+      await note(m, '2026-10-01T15:41:31Z', CHARGING, 'charging_active', 90.1);
+      clock = Date.parse('2026-10-01T16:18:55Z');
+      const middle = breakdown(32.6, 31.4, 1.2, 285, 147);
+      await m.ingestParallax('v1', middle);
+      m.stop();
+      await handle.db.insert(parallaxLatest).values({
+        vehicleId: 'v1',
+        rvm: middle.rvm,
+        payload: middle.payload,
+        messageAt: new Date(clock),
+      });
+
+      const resumed = withFirst();
+      await resumed.start();
+      await note(resumed, '2026-10-01T17:16:00Z', CHARGING, 'charging_active', 99);
+      await resumed.ingestParallax('v1', breakdown(39.1, 37.4, 1.6, 342, 174));
+      await note(resumed, '2026-10-01T17:18:16Z', PLUGGED, 'charging_complete', 99.9);
+      await resumed.ingestParallax('v1', breakdown(39.2, 37.5, 1.6, 344, 175));
+      resumed.stop();
+      const rows = await sessions();
+      expect(rows).toHaveLength(1);
+      expectOwnTotals(rows[0]!);
+    });
+
+    it('carries on through a pause, whether the counter runs on or starts over', async () => {
+      for (const runsOn of [true, false]) {
+        await handle.sql`TRUNCATE charging_sessions CASCADE`;
+        const m = withFirst();
+        await m.start();
+        await note(m, '2026-10-01T15:00:00Z', CHARGING, 'charging_active', 90);
+        clock = Date.parse('2026-10-01T15:40:00Z');
+        await m.ingestParallax('v1', breakdown(33.3, 32.1, 1.2, 287, 150));
+        await note(m, '2026-10-01T15:40:10Z', PLUGGED, PAUSED, 94);
+        await note(m, '2026-10-01T15:41:00Z', CHARGING, 'charging_active', 94);
+        clock = Date.parse('2026-10-01T16:01:00Z');
+        await m.ingestParallax(
+          'v1',
+          runsOn ? breakdown(35.8, 34.5, 1.3, 307, 161) : breakdown(2.5, 2.4, 0.1, 20, 11),
+        );
+        await note(m, '2026-10-01T16:01:10Z', PLUGGED, 'charging_complete', 96);
+        m.stop();
+        const [row] = await sessions();
+        expect(row!.energyKwh).toBeCloseTo(7.5);
+        expect(row!.rangeAddedKm).toBe(33);
+      }
+    });
+
+    it("takes a paused charge's own counter as sent when the first charge was about as long", async () => {
+      const m = monitor();
+      m.breakdownBefore = async () => decodeChargeBreakdown(breakdown(9, 8.5, 0.5, 65, 50).payload);
+      await m.start();
+      await note(m, '2026-10-01T10:00:00Z', CHARGING, 'charging_active', 40);
+      clock = Date.parse('2026-10-01T11:06:00Z');
+      await m.ingestParallax('v1', breakdown(9.6, 9, 0.6, 66, 57));
+      await note(m, '2026-10-01T11:06:10Z', PLUGGED, PAUSED, 50);
+      await note(m, '2026-10-01T11:06:30Z', CHARGING, 'charging_active', 50);
+      clock = Date.parse('2026-10-01T11:11:30Z');
+      await m.ingestParallax('v1', breakdown(10.4, 9.8, 0.6, 71, 61));
+      m.stop();
+      expect((await sessions())[0]!.energyKwh).toBeCloseTo(10.4);
+    });
+
+    it("leaves the first charge's bars out of its curve, and has its power from samples", async () => {
+      const m = withFirst();
+      await handle.db.insert(chargingSessions).values({
+        vehicleId: 'v1',
+        startedAt: new Date('2026-10-01T08:00:00Z'),
+        endedAt: new Date('2026-10-01T12:07:25Z'),
+        chargingSeconds: 14_838,
+      });
+      await m.start();
+      await note(m, '2026-10-01T15:41:31Z', CHARGING, 'charging_active', 90.1);
+      const t0 = Date.parse('2026-10-01T08:00:00Z');
+      clock = Date.parse('2026-10-01T15:42:00Z');
+      await m.ingestParallax('v1', {
+        rvm: RVM_CHARGING_GRAPH,
+        timestamp: null,
+        payload: chargingGraph(graphBar(68, 7.4, t0, t0 + 1_920_000)),
+      });
+      clock = Date.parse('2026-10-01T15:51:31Z');
+      await m.ingestParallax('v1', {
+        rvm: RVM_CHARGE_BREAKDOWN,
+        timestamp: null,
+        payload: b64([...float(1, 29.4), ...float(2, 28.4), ...int(6, 257), ...float(9, 11)]),
+      });
+      await m.ingest('v1', null); // drains the queue, taking the sample
+      await note(m, '2026-10-01T15:53:00Z', PLUGGED, 'charging_complete', 91);
+      m.stop();
+      const row = (await sessions()).at(-1)!;
+      const points = await handle.db
+        .select()
+        .from(chargingCurvePoints)
+        .where(eq(chargingCurvePoints.sessionId, row.id));
+      expect(points.map((p) => p.source)).not.toContain('graph');
+      expect(points.some((p) => p.powerKw === 11)).toBe(true);
+      expect(row.maxPowerKw).toBe(11);
+      expect(row.avgPowerKw).toBe(11);
+    });
   });
 
   it("tracks Rivian's running cost while charging, leaving a cost the owner entered", async () => {

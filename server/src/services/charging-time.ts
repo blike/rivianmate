@@ -1,4 +1,5 @@
 import type { TimeStampedValue, VehicleState } from '../rivian/types.js';
+import type { ChargeBreakdown } from '../rivian/parallax/domains/energy.js';
 import { stateNumber, stateString } from './state-utils.js';
 
 /** Rivian's clock can run slightly ahead of ours; anything further is bogus. */
@@ -65,6 +66,45 @@ const BREAKDOWN_MATCH_FRACTION = 0.1;
 export const breakdownMatches = (minutes: number, chargingSeconds: number) =>
   Math.abs(minutes * 60 - chargingSeconds) <=
   Math.max(BREAKDOWN_MATCH_MIN_S, chargingSeconds * BREAKDOWN_MATCH_FRACTION);
+
+/**
+ * A breakdown's figures for one charge alone. Raising the limit after a charge
+ * completes starts a second one without unplugging, and Rivian's counters can
+ * carry on from the first instead of starting over. `before` is the first
+ * one's last breakdown. A counter that carried on covers the whole session, so
+ * its figures are taken off when what's left fits the session's charging time
+ * better than the message as sent fits that or the stretch in progress.
+ */
+export function ownBreakdown(
+  b: ChargeBreakdown,
+  before: ChargeBreakdown | null,
+  sessionSeconds: number,
+  stretchSeconds = sessionSeconds,
+): ChargeBreakdown {
+  // Not past what came before: a re-send of it, or a counter that started over.
+  if (!before || b.chargingMinutes <= before.chargingMinutes || b.totalKwh < before.totalKwh)
+    return b;
+  const chargingMinutes = b.chargingMinutes - before.chargingMinutes;
+  const off = (minutes: number, seconds: number) => Math.abs(minutes * 60 - seconds);
+  const asSent = Math.min(
+    off(b.chargingMinutes, sessionSeconds),
+    off(b.chargingMinutes, stretchSeconds),
+  );
+  if (asSent <= off(chargingMinutes, sessionSeconds)) return b;
+  const less = (now: number, then: number) => Math.max(0, now - then);
+  return {
+    ...b,
+    chargingMinutes,
+    totalKwh: less(b.totalKwh, before.totalKwh),
+    packKwh: less(b.packKwh, before.packKwh),
+    thermalKwh: less(b.thermalKwh, before.thermalKwh),
+    rangeAddedKm: b.rangeAddedKm == null ? null : less(b.rangeAddedKm, before.rangeAddedKm ?? 0),
+    cost:
+      b.cost && before.cost?.currency === b.cost.currency
+        ? { ...b.cost, amount: less(b.cost.amount, before.cost.amount) }
+        : b.cost,
+  };
+}
 
 /** A charger reading from vehicle state, as recorded in state history. */
 export interface ChargerReading {
