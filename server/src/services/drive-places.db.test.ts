@@ -77,11 +77,19 @@ describe.skipIf(!url)('DrivePlaces with Postgres', () => {
     expect(row.placesCheckedAt).not.toBeNull();
   });
 
+  it('names a charge recorded live, once it starts', async () => {
+    const places = new DrivePlaces(handle.db, found, silentLogger, 0);
+    await places.start();
+    const id = await importedCharge(32, { source: 'live', endedAt: null });
+    await places.enqueueCharges();
+    await places.idle();
+    expect((await session(id)).city).toBe('Austin, TX');
+  });
+
   it("doesn't send a charge at a saved location, or one with a name", async () => {
     await handle.db.insert(savedLocations).values({ name: 'Home', lat: 30, lon: -97 });
     const atHome = await importedCharge(30);
     const named = await importedCharge(31, { vendor: 'CHARGEPOINT' });
-    const live = await importedCharge(32, { source: 'live' });
     const calls: number[] = [];
     const places = new DrivePlaces(
       handle.db,
@@ -97,7 +105,6 @@ describe.skipIf(!url)('DrivePlaces with Postgres', () => {
     expect(calls).toEqual([]);
     expect((await session(atHome)).placesCheckedAt).toBeNull();
     expect((await session(named)).placesCheckedAt).toBeNull();
-    expect((await session(live)).placesCheckedAt).toBeNull();
   });
 
   it('looks up again a spot cached before towns were kept, keeping its other figures', async () => {

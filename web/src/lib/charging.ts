@@ -52,6 +52,10 @@ export function chargerLabel(
   return titleCase(s.chargerType);
 }
 
+/** Whether anything about a session says where it was; without it its label is a dash. */
+export const hasChargerLabel = (s: Parameters<typeof chargerLabel>[0]): boolean =>
+  chargerLabel(s) !== titleCase(null);
+
 /** The city to show beside a session's label, unless it's home, saved, or the label itself. */
 export function sessionCity(
   s: Pick<

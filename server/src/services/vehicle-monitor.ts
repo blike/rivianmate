@@ -9,9 +9,11 @@ import {
   LEGACY_PREFERRED_FIELDS,
   PARALLAX_CORE_TOPICS,
   PARALLAX_STATE_FIELDS,
+  RVM_CHARGE_BREAKDOWN,
   activeProfile,
   chargingTimeWindow,
   chargingWindowSchedule,
+  decodeChargeBreakdown,
   messageTime,
   tripInfo,
   vehicleSupportsParallax,
@@ -453,6 +455,15 @@ export class VehicleMonitor {
     chargeHistory.onAuthFailure = () => void this.handleAuthFailure();
     this.chargeHistory = chargeHistory;
     chargingMonitor.onSessionEnded = () => chargeHistory.scheduleAfterSession();
+    chargingMonitor.onSessionStarted = () => void this.drivePlaces?.enqueueCharges();
+    chargingMonitor.breakdownBefore = async (vehicleId, at) => {
+      const message = await this.parallaxArchive.latestAtOrBefore(
+        vehicleId,
+        RVM_CHARGE_BREAKDOWN,
+        at,
+      );
+      return message && decodeChargeBreakdown(message.payload);
+    };
     chargingMonitor.setVehicles(this.vehicles.map((v) => v.id));
 
     const stream = connection.stream;
