@@ -169,4 +169,49 @@ describe.skipIf(!url)('navigation fixes through the monitor', () => {
     expect((await points()).map((p) => p.ts.getTime())).toEqual([taken]);
     expect(errors).toEqual([]);
   });
+
+  it('updates a renamed vehicle in the database without touching its history', async () => {
+    await handle.db.update(vehicles).set({ name: 'Old' });
+    const [drive] = await handle.db
+      .insert(drives)
+      .values({ vehicleId: 'v1', startedAt: new Date(Date.now() - 600_000) })
+      .returning();
+
+    let name: string | null = 'Old';
+    Object.assign(monitor, {
+      running: true,
+      connection: {
+        api: {
+          getUserInfo: async () => ({
+            vehicles: [
+              {
+                id: 'v1',
+                vin: 'VIN1',
+                name,
+                roles: null,
+                state: null,
+                vehicle: {
+                  id: 'v1',
+                  vin: 'VIN1',
+                  modelYear: 2026,
+                  make: 'Rivian',
+                  model: 'R2',
+                },
+              },
+            ],
+          }),
+        },
+      },
+    });
+
+    await monitor.refreshVehicleInfo();
+    expect((await handle.db.select().from(vehicles))[0]!.name).toBe('Old');
+    expect(monitor.getVehicles()[0]!.name).toBe('Old');
+
+    name = 'New';
+    await monitor.refreshVehicleInfo();
+    expect((await handle.db.select().from(vehicles))[0]!.name).toBe('New');
+    expect(monitor.getVehicles()[0]!.name).toBe('New');
+    expect((await handle.db.select().from(drives)).map((d) => d.id)).toEqual([drive!.id]);
+  });
 });
