@@ -40,7 +40,6 @@ describe('chargingCurveWindow', () => {
   });
 });
 
-
 describe('timeBetweenSoc', () => {
   const sample = (minute: number, soc: number, projected = false) => ({
     ts: new Date(Date.UTC(2026, 9, 4, 0, minute)).toISOString(),
