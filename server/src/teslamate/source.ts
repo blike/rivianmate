@@ -713,7 +713,7 @@ export class TeslaMateSource {
 
   async batteryHealth(vehicleId: string): Promise<BatteryHealthDto> {
     const car = this.need(vehicleId);
-    if (!car) return { latest: null, reported: [], ratedCapacity: null };
+    if (!car) return { latest: null, reported: [], ratedCapacity: null, chargeEstimates: [] };
     const rows = await q.capacityRows(this.db(), car.row.id);
     return capacityHistory(rows, car.row.efficiency);
   }
