@@ -22,7 +22,6 @@ describe('averagePowerKw', () => {
   });
 });
 
-
 describe('costPerStoredKwh', () => {
   it('prices energy stored in the pack only for completed sessions', () => {
     expect(costPerStoredKwh(12, 10, true)).toBe(1.2);
