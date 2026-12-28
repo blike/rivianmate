@@ -12,13 +12,14 @@ export function driveProfile(
 ): ProfilePoint[] {
   const start = Date.parse(startedAt);
   return points
-    .filter((p) => p.speedKmh != null || p.altitude != null)
+    .filter((p) => p.speedKmh != null || p.altitude != null || p.batteryLevel != null)
     .map((p) => {
       const valid = isPosition(p.lat, p.lon);
       return {
         minutes: Math.max(0, (Date.parse(p.ts) - start) / 60_000),
         speedKmh: p.speedKmh,
         altitudeM: p.altitude,
+        batteryLevel: p.batteryLevel ?? null,
         lat: valid ? p.lat : null,
         lon: valid ? p.lon : null,
       };
@@ -45,6 +46,7 @@ export interface ProfilePoint {
   minutes: number;
   speedKmh: number | null;
   altitudeM: number | null;
+  batteryLevel: number | null;
   /** Where the reading was taken; null without a usable fix. */
   lat: number | null;
   lon: number | null;

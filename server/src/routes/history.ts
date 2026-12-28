@@ -419,6 +419,25 @@ async function rivianDriveDetail(
     .from(locationPoints)
     .where(eq(locationPoints.driveId, driveId))
     .orderBy(locationPoints.ts);
+  // Battery SOC is recorded as timestamped state history, independently of
+  // GPS. Hold each reading across route points until Rivian reports a change.
+  const { opening: batteryOpening, changes: batteryChanges } = await numericSeries(
+    ctx.db,
+    drive.vehicleId,
+    'batteryLevel',
+    drive.startedAt,
+    drive.endedAt ?? new Date(),
+  );
+  const batteryReadings = [
+    ...(drive.startBattery != null
+      ? [{ at: drive.startedAt.getTime(), value: drive.startBattery }]
+      : batteryOpening
+        ? [batteryOpening]
+        : []),
+    ...batteryChanges,
+  ].filter((reading) => reading.value >= 0 && reading.value <= 100);
+  let batteryIndex = 0;
+  let batteryLevel: number | null = null;
   const fallback = await latestCapacityKwh(ctx, drive.vehicleId);
   const [speeds, moved, spikes] = await Promise.all([
     maxSpeeds(ctx.db, [drive.id]),
@@ -445,9 +464,16 @@ async function rivianDriveDetail(
       await driverNames(ctx.db, drive.vehicleId),
     ),
     // A spiked reading would chart a speed the top speed already left out.
-    points: points.map((p) =>
-      toLocationDto(spikes.has(p.ts.getTime()) ? { ...p, speedKmh: null } : p),
-    ),
+    points: points.map((p) => {
+      const at = p.ts.getTime();
+      while (batteryIndex < batteryReadings.length && batteryReadings[batteryIndex]!.at <= at) {
+        batteryLevel = batteryReadings[batteryIndex++]!.value;
+      }
+      return {
+        ...toLocationDto(spikes.has(at) ? { ...p, speedKmh: null } : p),
+        batteryLevel,
+      };
+    }),
   };
 }
 

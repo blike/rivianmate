@@ -29,8 +29,38 @@ describe('driveProfile', () => {
         '2026-10-01T15:00:00Z',
       ),
     ).toEqual([
-      { minutes: 0, speedKmh: 0, altitudeM: 10, lat: null, lon: null },
-      { minutes: 1.5, speedKmh: 48, altitudeM: 12, lat: null, lon: null },
+      { minutes: 0, speedKmh: 0, altitudeM: 10, batteryLevel: null, lat: null, lon: null },
+      { minutes: 1.5, speedKmh: 48, altitudeM: 12, batteryLevel: null, lat: null, lon: null },
+    ]);
+  });
+
+  it('includes battery-only points and keeps the recorded state of charge', () => {
+    const profile = driveProfile(
+      [
+        {
+          ts: '2026-10-01T15:00:00Z',
+          lat: 40.1,
+          lon: -88.2,
+          bearing: null,
+          speedKmh: null,
+          altitude: null,
+          batteryLevel: 82,
+        },
+        {
+          ts: '2026-10-01T15:05:00Z',
+          lat: 40.2,
+          lon: -88.3,
+          bearing: null,
+          speedKmh: 55,
+          altitude: 200,
+          batteryLevel: 81,
+        },
+      ],
+      '2026-10-01T15:00:00Z',
+    );
+    expect(profile.map((p) => [p.minutes, p.batteryLevel])).toEqual([
+      [0, 82],
+      [5, 81],
     ]);
   });
 
@@ -49,7 +79,9 @@ describe('driveProfile', () => {
         ],
         '2026-10-01T15:00:00Z',
       ),
-    ).toEqual([{ minutes: 0, speedKmh: 30, altitudeM: null, lat: 40.1, lon: -88.2 }]);
+    ).toEqual([
+      { minutes: 0, speedKmh: 30, altitudeM: null, batteryLevel: null, lat: 40.1, lon: -88.2 },
+    ]);
   });
 });
 
