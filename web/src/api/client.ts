@@ -3,8 +3,10 @@ import type {
   BatteryHealthDto,
   BatteryWindowDto,
   ChargeSpanDto,
+  ChargingCostMonthDto,
   ChargingCurvePointDto,
   ChargingSessionDto,
+  ChargingCostMonthDto,
   ConnectResponse,
   CreateApiKeyInput,
   CreatedApiKeyDto,
@@ -326,6 +328,8 @@ export const api = {
   /** As `drives`, for charging sessions. */
   chargingSessions: (id: string, q: ListWindow = {}) =>
     request<ChargingSessionDto[]>(`/api/vehicles/${id}/charging-sessions${listQuery(q)}`),
+  chargingCostTrend: (id: string) =>
+    request<ChargingCostMonthDto[]>(`/api/vehicles/${id}/charging-cost-trend`),
   updateSessionCost: (sessionId: number, cost: string | null) =>
     request<ChargingSessionDto>(`/api/charging-sessions/${sessionId}`, {
       method: 'PATCH',
