@@ -179,4 +179,13 @@ describe('capacityEstimates', () => {
     ]);
     expect(r).toEqual([]);
   });
+
+  it('rejects impossible SoC and implausible capacity results', () => {
+    const r = capacityEstimates([
+      { id: 1, startedAt: at(0), startSoc: -2, endSoc: 80, packKwh: 50 },
+      { id: 2, startedAt: at(24), startSoc: 40, endSoc: 105, packKwh: 50 },
+      { id: 3, startedAt: at(48), startSoc: 40, endSoc: 60, packKwh: 120 },
+    ]);
+    expect(r).toEqual([]);
+  });
 });
