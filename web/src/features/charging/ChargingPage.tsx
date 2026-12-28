@@ -263,9 +263,12 @@ function ChargingCostTrend(props: { data: ChargingCostMonthDto[] | undefined }) 
                   timeZone: 'UTC',
                 });
                 return (
-                  <div key={row.month} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+                  <div
+                    key={row.month}
+                    className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm"
+                  >
                     <span className="text-(--text-secondary)">{month}</span>
-                    <div className="h-2 overflow-hidden rounded-full bg-(--surface-raised)">
+                    <div className="h-2 overflow-hidden rounded-full bg-(--surface-2)">
                       <div
                         className="h-full rounded-full bg-(--accent)"
                         style={{ width: `${max > 0 ? (row.costPerStoredKwh / max) * 100 : 0}%` }}
@@ -276,7 +279,8 @@ function ChargingCostTrend(props: { data: ChargingCostMonthDto[] | undefined }) 
                       <span className="ml-1 text-xs text-(--text-muted)">/ kWh</span>
                     </span>
                     <span className="col-start-2 -mt-2 text-xs text-(--text-muted)">
-                      {row.sessions} {row.sessions === 1 ? 'session' : 'sessions'} · {row.packKwh.toFixed(1)} kWh stored
+                      {row.sessions} {row.sessions === 1 ? 'session' : 'sessions'} ·{' '}
+                      {row.packKwh.toFixed(1)} kWh stored
                     </span>
                   </div>
                 );
