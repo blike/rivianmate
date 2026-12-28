@@ -1,4 +1,5 @@
 import type { BatteryHealthDto, VehicleInsightsDto } from '@server/api-types';
+import { isTeslaMateVehicle } from '@server/teslamate/ids';
 import { useMemo, type ReactNode } from 'react';
 import { ContentFrame, LoadingScope, Skeleton, useLoading } from '../../components/LoadingState';
 import { Panel, PanelSection } from '../../components/Panel';
@@ -31,6 +32,7 @@ export function BatteryPanel(props: {
     () => (reported ?? []).map((r) => ({ ts: Date.parse(r.at), kwh: r.kwh, rated })),
     [reported, rated],
   );
+  const teslamate = isTeslaMateVehicle(props.vehicleId);
   const chargeEstimates = props.battery?.chargeEstimates ?? [];
   const estimateValues = chargeEstimates.map((r) => r.estimatedKwh).sort((a, b) => a - b);
   const middle = Math.floor(estimateValues.length / 2);
@@ -129,15 +131,19 @@ export function BatteryPanel(props: {
               {estimatedCapacity != null ? `${fmt(estimatedCapacity, 1)} kWh` : '—'}
             </div>
             <p className="text-xs leading-5 text-(--text-secondary)">
-              {chargeEstimates.length > 0
-                ? `Median of ${chargeEstimates.length} completed charges with at least 20% SoC gain.`
-                : 'Appears after qualifying charging sessions are recorded.'}
+              {teslamate
+                ? 'Not available for TeslaMate vehicles.'
+                : chargeEstimates.length > 0
+                  ? `Median of ${chargeEstimates.length} completed charges with at least 20% SoC gain.`
+                  : 'Appears after qualifying Rivian charging sessions are recorded.'}
             </p>
-            <p className="text-xs leading-5 text-(--text-muted)">
-              Estimated from Rivian-reported energy stored in the pack divided by SoC gained.
-              Thermal energy is excluded. This is a cross-check, not a direct battery-health
-              measurement; session readings and SoC rounding can affect it.
-            </p>
+            {!teslamate && (
+              <p className="text-xs leading-5 text-(--text-muted)">
+                Estimated from Rivian-reported energy stored in the pack divided by SoC gained.
+                Thermal energy is excluded. This is a cross-check, not a direct battery-health
+                measurement; session readings and SoC rounding can affect it.
+              </p>
+            )}
           </PanelSection>
         </div>
       </div>
