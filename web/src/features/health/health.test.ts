@@ -140,7 +140,12 @@ describe('battery pack', () => {
   it('takes the latest capacity, or the last reported one, against rated', () => {
     const rated = { kwh: 110, at: 't' };
     expect(
-      packOfRated({ latest: { kwh: 104.5, at: 't' }, reported: [], ratedCapacity: rated, chargeEstimates: [] }),
+      packOfRated({
+        latest: { kwh: 104.5, at: 't' },
+        reported: [],
+        ratedCapacity: rated,
+        chargeEstimates: [],
+      }),
     ).toBeCloseTo(95);
     expect(
       packOfRated({
@@ -151,7 +156,12 @@ describe('battery pack', () => {
       }),
     ).toBeCloseTo(90);
     expect(
-      packOfRated({ latest: { kwh: 104.5, at: 't' }, reported: [], ratedCapacity: null, chargeEstimates: [] }),
+      packOfRated({
+        latest: { kwh: 104.5, at: 't' },
+        reported: [],
+        ratedCapacity: null,
+        chargeEstimates: [],
+      }),
     ).toBeNull();
     expect(packOfRated(undefined)).toBeNull();
   });

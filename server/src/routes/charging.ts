@@ -109,7 +109,9 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
           chargingSessions.currency,
         );
       return rows
-        .filter((row) => row.packKwh > 0 && Number.isFinite(row.cost) && Number.isFinite(row.packKwh))
+        .filter(
+          (row) => row.packKwh > 0 && Number.isFinite(row.cost) && Number.isFinite(row.packKwh),
+        )
         .map((row) => ({
           ...row,
           currency: row.currency!,

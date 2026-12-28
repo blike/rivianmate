@@ -43,9 +43,7 @@ export function BatteryPanel(props: {
         ? estimateValues[middle]!
         : (estimateValues[middle - 1]! + estimateValues[middle]!) / 2;
   const estimateSpread =
-    estimateValues.length > 1
-      ? { low: estimateValues[0]!, high: estimateValues.at(-1)! }
-      : null;
+    estimateValues.length > 1 ? { low: estimateValues[0]!, high: estimateValues.at(-1)! } : null;
 
   return (
     <Panel title="Battery">

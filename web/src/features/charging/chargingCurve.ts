@@ -40,7 +40,8 @@ export function timeBetweenSoc(
     fromSoc < 0 ||
     toSoc > 100 ||
     toSoc <= fromSoc
-  ) return null;
+  )
+    return null;
 
   const points = curve
     .filter(
@@ -73,7 +74,8 @@ export function timeBetweenSoc(
         b.soc <= a.soc ||
         a.soc > target ||
         b.soc < target
-      ) continue;
+      )
+        continue;
       return start + ((target - a.soc) / (b.soc - a.soc)) * gap;
     }
     return null;
@@ -83,4 +85,3 @@ export function timeBetweenSoc(
   const end = crossing(toSoc);
   return start != null && end != null && end > start ? (end - start) / 1000 : null;
 }
-

@@ -23,7 +23,13 @@ import type {
 import type { AppContext } from '../context.js';
 import { chargingSessions, drives, parallaxLatest } from '../db/schema.js';
 import { stateString } from '../services/state-utils.js';
-import { type BusySpan, capacityEstimates, drainSnapshots, parkedLoss, phantomDrain } from '../services/health.js';
+import {
+  type BusySpan,
+  capacityEstimates,
+  drainSnapshots,
+  parkedLoss,
+  phantomDrain,
+} from '../services/health.js';
 import { stampedAt } from '../services/charging-time.js';
 import { OTA_HISTORY_FIELDS, otaHistory } from '../services/ota-history.js';
 import type { VehicleState } from '../rivian/types.js';
