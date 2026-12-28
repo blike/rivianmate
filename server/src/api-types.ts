@@ -459,6 +459,13 @@ export interface BatteryHealthDto {
   reported: { day: string; at: string; kwh: number }[];
   /** Parallax battery_characteristics field 6, or the pack's published usable capacity. */
   ratedCapacity: { kwh: number; at: string } | null;
+  /** Estimates from Rivian's reported pack-stored energy and session SoC gain. */
+  chargeEstimates: {
+    sessionId: number;
+    date: string;
+    socGain: number;
+    estimatedKwh: number;
+  }[];
 }
 
 /** The fitted wheel set's rotation reminder, from Parallax vehicle_wheels; distances in km. */
