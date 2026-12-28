@@ -64,4 +64,11 @@ describe('timeBetweenSoc', () => {
     expect(timeBetweenSoc([sample(0, 30), sample(20, 90)], 20, 80)).toBeNull();
     expect(timeBetweenSoc([sample(0, 10), sample(60, 90)], 20, 80)).toBeNull();
   });
+
+  it('requires recorded positive charging power, not SoC movement alone', () => {
+    const noPower = [sample(0, 10), sample(10, 30), sample(20, 50), sample(30, 70), sample(40, 90)]
+      .map((p) => ({ ...p, powerKw: 0 }));
+    expect(timeBetweenSoc(noPower, 20, 80)).toBeNull();
+    expect(timeBetweenSoc(noPower.map((p) => ({ ...p, powerKw: null })), 20, 80)).toBeNull();
+  });
 });
