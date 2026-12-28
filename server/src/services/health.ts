@@ -240,9 +240,16 @@ export function capacityEstimates(sessions: readonly CapacitySession[]) {
       (s) =>
         s.startSoc != null &&
         s.endSoc != null &&
+        Number.isFinite(s.startSoc) &&
+        Number.isFinite(s.endSoc) &&
+        s.startSoc >= 0 &&
+        s.endSoc <= 100 &&
+        s.endSoc - s.startSoc >= MIN_SOC_GAIN &&
         s.packKwh != null &&
+        Number.isFinite(s.packKwh) &&
         s.packKwh > 0 &&
-        s.endSoc - s.startSoc >= MIN_SOC_GAIN,
+        s.packKwh <= 500 &&
+        s.packKwh / ((s.endSoc - s.startSoc) / 100) <= 500,
     )
     .map((s) => ({
       sessionId: s.id,
