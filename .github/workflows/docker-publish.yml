@@ -41,8 +41,8 @@ jobs:
             GIT_COMMIT=${{ github.sha }}
           # `latest` is reserved for releases (release-image.yml retags this image).
           tags: |
-            mitchvitale/rivianmate:edge
-            mitchvitale/rivianmate:${{ github.sha }}
+            tahoe9813/rivianmate:edge
+            tahoe9813/rivianmate:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/blike/rivianmate
             org.opencontainers.image.revision=${{ github.sha }}
