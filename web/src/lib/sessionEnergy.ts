@@ -14,6 +14,20 @@ export function sessionEnergy(
   return s?.estimatedEnergyKwh != null ? { kwh: s.estimatedEnergyKwh, estimated: true } : null;
 }
 
+/**
+ * Cost per kWh stored in the pack. Only completed sessions qualify: a live
+ * breakdown can still be changing, and thermal energy is not stored energy.
+ */
+export function costPerStoredKwh(
+  cost: number | null,
+  packKwh: number | null,
+  completed: boolean,
+): number | null {
+  if (!completed || cost == null || !Number.isFinite(cost) || cost < 0) return null;
+  if (packKwh == null || !Number.isFinite(packKwh) || packKwh <= 0) return null;
+  return cost / packKwh;
+}
+
 /** Average power over the time spent charging (kW). */
 export function averagePowerKw(kwh: number | null, chargingSeconds: number | null): number | null {
   if (kwh == null || chargingSeconds == null || chargingSeconds < 60) return null;
