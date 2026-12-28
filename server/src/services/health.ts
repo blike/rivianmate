@@ -222,15 +222,17 @@ export interface CapacitySession {
   startedAt: Date;
   startSoc: number | null;
   endSoc: number | null;
-  energyKwh: number | null;
+  /** Rivian's reported energy into the pack, excluding thermal energy. */
+  packKwh: number | null;
 }
 
 /** Sessions must add at least this much SoC for a usable estimate. */
 export const MIN_SOC_GAIN = 20;
 
 /**
- * Usable-capacity estimate per charging session: energy added divided by
- * the SoC gained. Small sessions are too noisy and are skipped.
+ * Usable-capacity estimate per charging session: energy stored in the pack
+ * divided by the SoC gained. Thermal energy is deliberately excluded. Small
+ * sessions are too noisy and are skipped.
  */
 export function capacityEstimates(sessions: readonly CapacitySession[]) {
   return sessions
@@ -238,15 +240,15 @@ export function capacityEstimates(sessions: readonly CapacitySession[]) {
       (s) =>
         s.startSoc != null &&
         s.endSoc != null &&
-        s.energyKwh != null &&
-        s.energyKwh > 0 &&
+        s.packKwh != null &&
+        s.packKwh > 0 &&
         s.endSoc - s.startSoc >= MIN_SOC_GAIN,
     )
     .map((s) => ({
       sessionId: s.id,
       date: s.startedAt.toISOString(),
       socGain: s.endSoc! - s.startSoc!,
-      estimatedKwh: s.energyKwh! / ((s.endSoc! - s.startSoc!) / 100),
+      estimatedKwh: s.packKwh! / ((s.endSoc! - s.startSoc!) / 100),
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
