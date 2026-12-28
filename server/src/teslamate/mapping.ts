@@ -747,6 +747,7 @@ export function capacityHistory(rows: readonly CapacityRow[], efficiencyKwhPerKm
     latest,
     reported,
     ratedCapacity: max ? { kwh: max.kwh, at: max.at } : null,
+    chargeEstimates: [],
   };
 }
 

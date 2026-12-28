@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.14.0 — 2026-12-28
+
+This update adds **charging cost analytics** and **charge-based battery capacity estimates**, with
+more useful detail on charging sessions and charging speed.
+
+### What's new
+
+#### Battery capacity estimates
+
+- Health can estimate usable battery capacity from completed charging sessions, using the
+  vehicle-reported pack capacity and the change in state of charge.
+- Estimates show the number of qualifying sessions and the observed range, alongside the
+  vehicle-reported capacity. They are estimates from recorded charging data, not a direct battery
+  degradation measurement.
+
+#### Charging analytics
+
+- Completed charging sessions can show **cost per stored kWh**, making it easier to compare the
+  effective cost of energy added to the battery.
+- Charging curves show the recorded time from **20% to 80%** state of charge when the curve contains
+  enough valid observations.
+- The Charging page adds a monthly cost trend with weighted cost per stored kWh, session counts and
+  stored energy, grouped by currency.
+
+### Data handling
+
+- Cost-per-stored-kWh and monthly cost trends use completed sessions with recorded costs and valid
+  stored-energy values. Estimated home-rate costs and TeslaMate sessions are excluded from the
+  monthly Rivian charging-cost trend.
+- The 20–80% charge-time calculation uses recorded observations, not forecast points, and excludes
+  large gaps in the curve.
+- TeslaMate remains supported; Rivian-specific charge-based battery estimates are not generated for
+  TeslaMate vehicles.
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+### Migrations
+
+- None.
+
 ## v0.13.0 — 2026-12-09
 
 This update brings **API keys and a read-only API** for dashboards, home automation and scripts, and

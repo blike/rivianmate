@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { isTeslaMateVehicle } from '@server/teslamate/ids';
-import { api, type WallboxDto } from '../../api/client';
+import { api, type ChargingCostMonthDto, type WallboxDto } from '../../api/client';
 import {
   useChargingCoverage,
   useChargingPages,
@@ -14,7 +14,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { LoadingScope, SkeletonRows } from '../../components/LoadingState';
 import { LoadOlder } from '../../components/LoadOlder';
 import { Panel } from '../../components/Panel';
-import { lastChargedTo } from '../../lib/charging';
+import { formatMoney, lastChargedTo } from '../../lib/charging';
 import { useGoToDate } from '../../lib/goToDate';
 import { isChargingLive, liveCharge } from '../../lib/liveCharge';
 import { sv } from '../../lib/state';
@@ -32,6 +32,13 @@ export function ChargingPage(props: { vehicleId: string }) {
   const queryClient = useQueryClient();
   const { data: live } = useLiveCharging(props.vehicleId);
   const { data: state } = useVehicleState(props.vehicleId);
+  const teslamate = isTeslaMateVehicle(props.vehicleId);
+  const { data: costTrend } = useQuery({
+    queryKey: ['chargingCostTrend', props.vehicleId],
+    queryFn: () => api.chargingCostTrend(props.vehicleId),
+    enabled: !teslamate,
+    staleTime: 5 * 60_000,
+  });
 
   const pages = useChargingPages(props.vehicleId);
   const { items: sessions, isPending: sessionsPending } = pages;
@@ -46,9 +53,6 @@ export function ChargingPage(props: { vehicleId: string }) {
       setSelectedSessionId(null);
     },
   };
-  // TeslaMate is read-only, and schedules and wallboxes are Rivian's.
-  const teslamate = isTeslaMateVehicle(props.vehicleId);
-
   const { data: wallboxes } = useQuery({
     queryKey: ['wallboxes'],
     queryFn: api.wallboxes,
@@ -161,6 +165,8 @@ export function ChargingPage(props: { vehicleId: string }) {
           </LoadingScope>
         </div>
 
+        <ChargingCostTrend data={costTrend} />
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Panel
             title="Charging curve"
@@ -227,6 +233,68 @@ export function ChargingPage(props: { vehicleId: string }) {
         {!teslamate && <Wallboxes wallboxes={wallboxes} />}
       </div>
     </>
+  );
+}
+
+/** Monthly cost trends using recorded costs and Rivian's stored-energy breakdown. */
+function ChargingCostTrend(props: { data: ChargingCostMonthDto[] | undefined }) {
+  if (!props.data?.length) return null;
+  const byCurrency = new Map<string, ChargingCostMonthDto[]>();
+  for (const row of props.data) {
+    const rows = byCurrency.get(row.currency) ?? [];
+    rows.push(row);
+    byCurrency.set(row.currency, rows);
+  }
+  return (
+    <Panel title="Cost per kWh stored">
+      <div className="space-y-5">
+        {[...byCurrency.entries()].map(([currency, rows]) => {
+          const recent = rows.slice(-12);
+          const max = Math.max(...recent.map((row) => row.costPerStoredKwh), 0);
+          return (
+            <div key={currency} className="space-y-3">
+              {byCurrency.size > 1 && (
+                <div className="text-xs font-medium text-(--text-secondary)">{currency}</div>
+              )}
+              {recent.map((row) => {
+                const month = new Date(`${row.month}-01T12:00:00Z`).toLocaleDateString([], {
+                  month: 'short',
+                  year: '2-digit',
+                  timeZone: 'UTC',
+                });
+                return (
+                  <div
+                    key={row.month}
+                    className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm"
+                  >
+                    <span className="text-(--text-secondary)">{month}</span>
+                    <div className="h-2 overflow-hidden rounded-full bg-(--surface-2)">
+                      <div
+                        className="h-full rounded-full bg-(--accent)"
+                        style={{ width: `${max > 0 ? (row.costPerStoredKwh / max) * 100 : 0}%` }}
+                      />
+                    </div>
+                    <span className="text-right tabular-nums">
+                      {formatMoney(String(row.costPerStoredKwh), currency)}
+                      <span className="ml-1 text-xs text-(--text-muted)">/ kWh</span>
+                    </span>
+                    <span className="col-start-2 -mt-2 text-xs text-(--text-muted)">
+                      {row.sessions} {row.sessions === 1 ? 'session' : 'sessions'} ·{' '}
+                      {row.packKwh.toFixed(1)} kWh stored
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+        <p className="text-xs text-(--text-muted)">
+          Completed sessions with a recorded cost, currency and Rivian pack-energy reading only.
+          Monthly values are weighted by stored energy; estimated home-rate costs and TeslaMate
+          sessions are excluded. Separate currencies are never combined.
+        </p>
+      </div>
+    </Panel>
   );
 }
 

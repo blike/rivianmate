@@ -16,7 +16,7 @@ import {
 } from '../../lib/charging';
 import { clock, longDay } from '../../lib/format';
 import type { LiveCharge } from '../../lib/liveCharge';
-import { averagePowerKw, sessionEnergy } from '../../lib/sessionEnergy';
+import { averagePowerKw, costPerStoredKwh, sessionEnergy } from '../../lib/sessionEnergy';
 import { fmt, fmtSeconds } from '../../lib/state';
 import { CostEditor } from './CostEditor';
 import { energyTile, powerTile } from './liveTiles';
@@ -44,6 +44,22 @@ export function SessionCard(props: {
   const e = sessionEnergy(s, live?.energyKwh ?? null);
   const energy = e?.kwh ?? null;
   const average = s?.avgPowerKw ?? averagePowerKw(energy, chargingSeconds);
+  const storedCostPerKwh = costPerStoredKwh(
+    cost?.amount ?? null,
+    s?.packKwh ?? null,
+    s?.endedAt != null,
+  );
+  const costSub = [
+    cost && energy
+      ? `${formatMoney(String(cost.amount / energy), s?.currency ?? null)} per kWh`
+      : null,
+    storedCostPerKwh != null
+      ? `${formatMoney(String(storedCostPerKwh), s?.currency ?? null)} per kWh stored`
+      : null,
+    cost?.estimated ? 'home-rate estimate' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const energyFigure = energyTile(energy, live?.rangeAddedKm ?? s?.rangeAddedKm ?? null, u);
 
   const tiles: StatTile[] = [
@@ -77,12 +93,7 @@ export function SessionCard(props: {
         ) : (
           '—'
         ),
-      sub:
-        cost && energy
-          ? `${formatMoney(String(cost.amount / energy), s?.currency ?? null)} per kWh${cost.estimated ? ' (home rate)' : ''}`
-          : props.onSaveCost
-            ? 'Click to add'
-            : undefined,
+      sub: costSub || (props.onSaveCost ? 'Click to add' : undefined),
     },
   ];
 

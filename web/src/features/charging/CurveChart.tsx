@@ -4,7 +4,7 @@ import { STACKED_AXIS_WIDTH, TrendChart } from '../../components/TrendChart';
 import { minuteTicks } from '../../lib/drives';
 import { clock } from '../../lib/format';
 import { fmt, fmtSeconds } from '../../lib/state';
-import { chargingCurveWindow } from './chargingCurve';
+import { chargingCurveWindow, timeBetweenSoc } from './chargingCurve';
 import { smoothByTime, smoothingWindowMinutes } from './smoothing';
 
 /**
@@ -24,6 +24,10 @@ export function CurveChart(props: {
 }) {
   // Start elapsed time at the first recorded power reading, not plug-in.
   const curveWindow = useMemo(() => chargingCurveWindow(props.curve ?? []), [props.curve]);
+  const twentyToEightySeconds = useMemo(
+    () => timeBetweenSoc(curveWindow.points, 20, 80),
+    [curveWindow],
+  );
   const data = useMemo(() => {
     const { points, originMs } = curveWindow;
     const minutes = points.map((p) => (Date.parse(p.ts) - (originMs ?? 0)) / 60_000);
@@ -180,6 +184,11 @@ export function CurveChart(props: {
           />
         )}
       </ContentFrame>
+      {!props.loading && twentyToEightySeconds != null && (
+        <p className="mt-2 text-xs text-(--text-muted)">
+          Recorded 20–80% charging time: {fmtSeconds(twentyToEightySeconds)} (interpolated)
+        </p>
+      )}
       {!props.loading && !props.notStarted && !hasPower && data.length > 1 && (
         <p className="mt-2 text-xs text-(--text-muted)">
           Rivian didn’t provide power for this session, so this is battery level only.

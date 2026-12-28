@@ -161,14 +161,31 @@ describe('drainSnapshots', () => {
 });
 
 describe('capacityEstimates', () => {
-  it('estimates capacity from energy and SoC gained, skipping small sessions', () => {
+  it('estimates usable capacity from energy stored in the pack, skipping small or incomplete sessions', () => {
     const r = capacityEstimates([
-      { id: 1, startedAt: at(0), startSoc: 20, endSoc: 80, energyKwh: 78 },
-      { id: 2, startedAt: at(24), startSoc: 70, endSoc: 80, energyKwh: 13 },
-      { id: 3, startedAt: at(48), startSoc: 30, endSoc: 70, energyKwh: null },
+      { id: 1, startedAt: at(0), startSoc: 20, endSoc: 80, packKwh: 72 },
+      { id: 2, startedAt: at(24), startSoc: 70, endSoc: 80, packKwh: 13 },
+      { id: 3, startedAt: at(48), startSoc: 30, endSoc: 70, packKwh: null },
     ]);
     expect(r).toHaveLength(1);
-    expect(r[0]!.estimatedKwh).toBeCloseTo(130);
+    expect(r[0]!.estimatedKwh).toBeCloseTo(120);
     expect(r[0]!.socGain).toBe(60);
+  });
+
+  it('excludes sessions without a positive pack-energy reading', () => {
+    const r = capacityEstimates([
+      { id: 1, startedAt: at(0), startSoc: 20, endSoc: 80, packKwh: 0 },
+      { id: 2, startedAt: at(24), startSoc: 20, endSoc: 80, packKwh: -1 },
+    ]);
+    expect(r).toEqual([]);
+  });
+
+  it('rejects impossible SoC and implausible capacity results', () => {
+    const r = capacityEstimates([
+      { id: 1, startedAt: at(0), startSoc: -2, endSoc: 80, packKwh: 50 },
+      { id: 2, startedAt: at(24), startSoc: 40, endSoc: 105, packKwh: 50 },
+      { id: 3, startedAt: at(48), startSoc: 40, endSoc: 60, packKwh: 120 },
+    ]);
+    expect(r).toEqual([]);
   });
 });
