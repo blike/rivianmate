@@ -355,6 +355,16 @@ export interface ChargingCoverageDto {
   since: string | null;
 }
 
+/** Monthly recorded charging cost divided by Rivian-reported pack-stored energy. */
+export interface ChargingCostMonthDto {
+  month: string;
+  currency: string;
+  cost: number;
+  packKwh: number;
+  sessions: number;
+  costPerStoredKwh: number;
+}
+
 export interface DrivePlaceDto {
   /** A saved location's name ("Work"), "Home", a place navigation named, or a short address, e.g. "306 West Willow Street, Normal". */
   label: string;
