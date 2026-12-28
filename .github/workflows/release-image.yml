@@ -68,7 +68,7 @@ jobs:
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
-          image=mitchvitale/rivianmate
+          image=tahoe9813/rivianmate
           commit=$(git rev-parse HEAD)
           source="$image:$commit"
           args=()
