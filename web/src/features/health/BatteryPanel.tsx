@@ -31,6 +31,15 @@ export function BatteryPanel(props: {
     () => (reported ?? []).map((r) => ({ ts: Date.parse(r.at), kwh: r.kwh, rated })),
     [reported, rated],
   );
+  const chargeEstimates = props.battery?.chargeEstimates ?? [];
+  const estimateValues = chargeEstimates.map((r) => r.estimatedKwh).sort((a, b) => a - b);
+  const middle = Math.floor(estimateValues.length / 2);
+  const estimatedCapacity =
+    estimateValues.length === 0
+      ? null
+      : estimateValues.length % 2
+        ? estimateValues[middle]!
+        : (estimateValues[middle - 1]! + estimateValues[middle]!) / 2;
 
   return (
     <Panel title="Battery">
@@ -114,6 +123,21 @@ export function BatteryPanel(props: {
                 powerOutput={props.powerOutput}
               />
             </LoadingScope>
+          </PanelSection>
+          <PanelSection title="Charging-based estimate" stacked>
+            <div className="text-2xl font-semibold tabular-nums">
+              {estimatedCapacity != null ? `${fmt(estimatedCapacity, 1)} kWh` : '—'}
+            </div>
+            <p className="text-xs leading-5 text-(--text-secondary)">
+              {chargeEstimates.length > 0
+                ? `Median of ${chargeEstimates.length} completed charges with at least 20% SoC gain.`
+                : 'Appears after qualifying charging sessions are recorded.'}
+            </p>
+            <p className="text-xs leading-5 text-(--text-muted)">
+              Estimated from Rivian-reported energy stored in the pack divided by SoC gained.
+              Thermal energy is excluded. This is a cross-check, not a direct battery-health
+              measurement; session readings and SoC rounding can affect it.
+            </p>
           </PanelSection>
         </div>
       </div>
