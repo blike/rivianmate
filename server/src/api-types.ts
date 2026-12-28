@@ -283,6 +283,8 @@ export interface LocationPointDto {
   speedKmh: number | null;
   bearing: number | null;
   altitude: number | null;
+  /** Battery state of charge (%) held at this point in the drive; absent for sources without it. */
+  batteryLevel?: number | null;
   /** The drive it was recorded on, where known; null while parked. */
   driveId?: number | null;
 }
