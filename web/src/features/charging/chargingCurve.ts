@@ -46,6 +46,9 @@ export function timeBetweenSoc(
     .filter(
       (p) =>
         !p.projected &&
+        p.powerKw != null &&
+        Number.isFinite(p.powerKw) &&
+        p.powerKw > 0 &&
         p.soc != null &&
         Number.isFinite(p.soc) &&
         p.soc >= 0 &&
