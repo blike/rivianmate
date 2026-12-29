@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.14.1 — 2026-12-28
+
+This update adds **battery state-of-charge history to drive route profiles**.
+
+### What's new
+
+- Drive route profiles now show recorded battery state of charge (SOC) alongside vehicle speed.
+- Elevation remains on the secondary axis, while SOC shares the primary axis with speed.
+- SOC history is aligned with route timestamps and carried forward between recorded readings, including on archived drives.
+
+### Data handling
+
+- Uses recorded battery history rather than estimated SOC values.
+- No new polling or database migration is required.
+
+### Migrations
+
+- None.
+
 ## v0.14.0 — 2026-12-28
 
 This update adds **charging cost analytics** and **charge-based battery capacity estimates**, with
