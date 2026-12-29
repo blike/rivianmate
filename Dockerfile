@@ -25,6 +25,10 @@ RUN pnpm --filter @rivianmate/server... install --prod --frozen-lockfile
 RUN pnpm --filter @rivianmate/server deploy --prod --legacy /prod/server
 
 FROM node:22-alpine
+# npm is only needed during development/building.
+# Remove it from the production runtime image.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
 COPY --from=runtime-deps /prod/server/node_modules ./node_modules
