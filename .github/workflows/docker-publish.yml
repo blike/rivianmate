@@ -37,12 +37,15 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
+          sbom: true
+          provenance: mode=max
           build-args: |
             GIT_COMMIT=${{ github.sha }}
+            IMAGE_REPOSITORY=${{ github.repository_owner }}/rivianmate
           # `latest` is reserved for releases (release-image.yml retags this image).
           tags: |
-            tahoe9813/rivianmate:edge
-            tahoe9813/rivianmate:${{ github.sha }}
+            ${{ github.repository_owner }}/rivianmate:edge
+            ${{ github.repository_owner }}/rivianmate:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/blike/rivianmate
             org.opencontainers.image.revision=${{ github.sha }}

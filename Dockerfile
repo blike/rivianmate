@@ -9,6 +9,7 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY server ./server
 COPY web ./web
+COPY CHANGELOG.md ./CHANGELOG.md
 RUN pnpm -r build
 
 # Runtime dependencies are pure JavaScript, so they're installed on the build
@@ -41,6 +42,9 @@ COPY --from=build /app/web/dist ./web-dist
 # Shown in Settings → About; declared last so a new commit only changes this layer.
 ARG GIT_COMMIT=""
 ENV GIT_COMMIT=$GIT_COMMIT
+ARG IMAGE_REPOSITORY="blike/rivianmate"
+ENV IMAGE_REPOSITORY=$IMAGE_REPOSITORY
+USER node
 EXPOSE 4000
 # 127.0.0.1, not localhost: in Alpine "localhost" may resolve to ::1 first,
 # but the server listens on IPv4 only.
