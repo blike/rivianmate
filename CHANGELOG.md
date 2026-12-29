@@ -8,7 +8,8 @@ This update adds **battery state-of-charge history to drive route profiles**.
 
 - Drive route profiles now show recorded battery state of charge (SOC) alongside vehicle speed.
 - Elevation remains on the secondary axis, while SOC shares the primary axis with speed.
-- SOC history is aligned with route timestamps and carried forward between recorded readings, including on archived drives.
+- SOC history is aligned with route timestamps and carried forward between recorded readings,
+  including on archived drives.
 
 ### Data handling
 
