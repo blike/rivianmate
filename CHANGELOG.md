@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.14.2 — 2026-12-29
+
+This update hardens the production Docker image by removing unnecessary package-management tools
+from the runtime environment.
+
+### Security
+
+- Removes the globally installed npm package tree from the final production image.
+- Removes the `npm` and `npx` executables from the production runtime.
+- Retains Node.js and the application's production dependencies.
+- Build-stage tooling and dependency installation remain separate from the production runtime.
+
+### Compatibility
+
+- Validated application startup and health checks on both AMD64 and ARM64.
+- No application configuration changes or database migrations are required.
+
+### Migrations
+
+- None.
+
 ## v0.14.1 — 2026-12-28
 
 This update adds **battery state-of-charge history to drive route profiles**.
