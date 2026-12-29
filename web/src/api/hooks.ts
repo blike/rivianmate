@@ -502,7 +502,12 @@ export function useTestNotifications() {
 }
 
 export function useVersion() {
-  return useQuery({ queryKey: ['version'], queryFn: api.version, staleTime: Infinity });
+  return useQuery({
+    queryKey: ['version'],
+    queryFn: api.version,
+    staleTime: 60 * 60 * 1000,
+    refetchInterval: 6 * 60 * 60 * 1000,
+  });
 }
 
 export function useRivianDiagnostics(live = true) {

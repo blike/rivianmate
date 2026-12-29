@@ -114,11 +114,22 @@ export interface CreateApiKeyInput {
   expiresAt?: string | null;
 }
 
-export interface VersionResponse {
-  /** Package version, e.g. "0.3.0". */
+export interface InstalledVersion {
+  /** Package version, e.g. "0.15.0". */
   version: string | null;
-  /** Full git commit SHA the image was built from; null outside Docker builds. */
+  /** Full git commit SHA the image was built from. */
   commit: string | null;
+}
+
+export interface VersionResponse extends InstalledVersion {
+  /** Docker Hub repository used by this installation. */
+  imageRepository: string;
+  /** Latest stable version published to that repository. */
+  latestVersion: string | null;
+  /** Null means the check could not establish an answer. */
+  updateAvailable: boolean | null;
+  /** Time of the most recent successful Docker Hub check. */
+  updateCheckedAt: string | null;
 }
 
 export interface VehicleDto {

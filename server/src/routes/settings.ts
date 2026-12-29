@@ -6,6 +6,7 @@ import type { AppContext } from '../context.js';
 import { appSettings } from '../db/schema.js';
 import { type ChargingSettings, DEFAULT_CHARGING } from '../services/locations.js';
 import { loadVersion } from '../version.js';
+import { checkDockerUpdate } from '../docker-updates.js';
 
 const UNITS_KEY = 'display_units';
 const HOME_CHARGING_KEY = 'home_charging';
@@ -124,7 +125,19 @@ export async function lookupChoicePending(ctx: Pick<AppContext, 'db'>): Promise<
 /** App-wide display preferences (single-user app, so stored server-side). */
 export async function settingsRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const version = loadVersion();
-  app.get('/api/version', async (): Promise<VersionResponse> => version);
+  const imageRepository = process.env.IMAGE_REPOSITORY || 'blike/rivianmate';
+
+  app.get('/api/version', async (): Promise<VersionResponse> => {
+    const update = await checkDockerUpdate(imageRepository, version.version);
+
+    return {
+      ...version,
+      imageRepository,
+      latestVersion: update.latestVersion,
+      updateAvailable: update.updateAvailable,
+      updateCheckedAt: update.checkedAt,
+    };
+  });
 
   app.get('/api/settings/units', async (): Promise<UnitPreferences> => getUnitPreferences(ctx));
 

@@ -1,9 +1,9 @@
-import type { VersionResponse } from '@server/api-types';
+import type { InstalledVersion } from '@server/api-types';
 
 export const REPO_URL = 'https://github.com/blike/rivianmate';
 
 /** "v0.3.0", or "unknown" if the server couldn't read its version. */
-export function versionLabel(info: VersionResponse | undefined): string {
+export function versionLabel(info: InstalledVersion | undefined): string {
   return info?.version ? `v${info.version}` : 'unknown';
 }
 

@@ -862,3 +862,69 @@ body {
     animation: none;
   }
 }
+
+/* Light appearance. Dark remains the original default palette. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --surface-0: #f5f5f2;
+  --surface-1: #ffffff;
+  --surface-2: #ebebe7;
+  --surface-3: #deded8;
+  --border: #d2d2ca;
+  --hairline: rgb(35 35 25 / 0.11);
+
+  --text-primary: #20201d;
+  --text-secondary: #55554d;
+  --text-muted: #77776d;
+
+  --series-1: #2469bd;
+  --series-2: #087c56;
+  --series-3: #8055bd;
+  --series-4: #a96c0b;
+
+  --status-good: #16803d;
+  --status-warning: #a56800;
+  --status-critical: #c32e2e;
+  --status-cold: #267ba5;
+
+  --accent: #e2b500;
+  --on-accent: #1a1a19;
+  --map-ink: #ffffff;
+}
+
+:root[data-theme='light'] body {
+  background: var(--surface-0);
+  color: var(--text-primary);
+}
+
+/* MapLibre's controls need to follow the selected appearance too. */
+:root[data-theme='light'] .rm-map {
+  background: #e9e9e5;
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl-group {
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl-group button {
+  background-color: #ffffff;
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl button .maplibregl-ctrl-icon {
+  filter: none;
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl-attrib {
+  background: rgb(255 255 255 / 0.85);
+  color: #333333;
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl-attrib a {
+  color: #333333;
+}
+
+:root[data-theme='light'] .rm-map .maplibregl-ctrl-attrib-button {
+  filter: none;
+}

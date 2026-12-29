@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from './App';
+import { ThemeProvider } from './features/theme/ThemeProvider';
 import { DEFAULT_UNITS } from './lib/units';
 
 /** Signed in with a source connected, but no vehicles came back from it. */
@@ -32,9 +33,11 @@ function render(path: string, status: Partial<StatusResponse> = {}, orders?: Par
   client.setQueryData(['units'], DEFAULT_UNITS);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </ThemeProvider>
     </QueryClientProvider>,
   );
 }
