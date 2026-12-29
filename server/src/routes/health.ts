@@ -8,7 +8,7 @@ import {
   decodeWheels,
 } from '../rivian/parallax/index.js';
 import { stateNumber } from '../services/state-utils.js';
-import { and, eq, gte, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -23,7 +23,13 @@ import type {
 import type { AppContext } from '../context.js';
 import { chargingSessions, drives, parallaxLatest } from '../db/schema.js';
 import { stateString } from '../services/state-utils.js';
-import { type BusySpan, drainSnapshots, parkedLoss, phantomDrain } from '../services/health.js';
+import {
+  type BusySpan,
+  capacityEstimates,
+  drainSnapshots,
+  parkedLoss,
+  phantomDrain,
+} from '../services/health.js';
 import { stampedAt } from '../services/charging-time.js';
 import { OTA_HISTORY_FIELDS, otaHistory } from '../services/ota-history.js';
 import type { VehicleState } from '../rivian/types.js';
@@ -303,7 +309,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
     '/api/vehicles/:id/health/battery',
     async (request): Promise<BatteryHealthDto> => {
       if (isTeslaMateVehicle(request.params.id)) {
-        return ctx.teslamate.batteryHealth(request.params.id);
+        return { ...(await ctx.teslamate.batteryHealth(request.params.id)), chargeEstimates: [] };
       }
       // The last reading of each (UTC) day.
       const byDay = new Map<string, CapacityReading>();
@@ -352,9 +358,28 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
           });
       }
 
+      // Only completed Rivian sessions with the vehicle's explicit pack-energy
+      // breakdown qualify. Charger energy and estimated energy are not substitutes.
+      const sessions = await ctx.db
+        .select({
+          id: chargingSessions.id,
+          startedAt: chargingSessions.startedAt,
+          startSoc: chargingSessions.startSoc,
+          endSoc: chargingSessions.endSoc,
+          packKwh: chargingSessions.packKwh,
+        })
+        .from(chargingSessions)
+        .where(
+          and(
+            eq(chargingSessions.vehicleId, request.params.id),
+            isNotNull(chargingSessions.endedAt),
+            isNotNull(chargingSessions.packKwh),
+          ),
+        );
       return {
         ...reportedCapacity(readings),
         ratedCapacity,
+        chargeEstimates: capacityEstimates(sessions),
       };
     },
   );

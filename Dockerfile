@@ -9,6 +9,7 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY server ./server
 COPY web ./web
+COPY CHANGELOG.md ./CHANGELOG.md
 RUN pnpm -r build
 
 # Runtime dependencies are pure JavaScript, so they're installed on the build
@@ -25,6 +26,12 @@ RUN pnpm --filter @rivianmate/server... install --prod --frozen-lockfile
 RUN pnpm --filter @rivianmate/server deploy --prod --legacy /prod/server
 
 FROM node:22-alpine
+
+# npm is only needed during development/building.
+# Remove it from the production runtime image.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx
+
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
 COPY --from=runtime-deps /prod/server/node_modules ./node_modules
@@ -35,6 +42,9 @@ COPY --from=build /app/web/dist ./web-dist
 # Shown in Settings → About; declared last so a new commit only changes this layer.
 ARG GIT_COMMIT=""
 ENV GIT_COMMIT=$GIT_COMMIT
+ARG IMAGE_REPOSITORY="blike/rivianmate"
+ENV IMAGE_REPOSITORY=$IMAGE_REPOSITORY
+USER node
 EXPOSE 4000
 # 127.0.0.1, not localhost: in Alpine "localhost" may resolve to ::1 first,
 # but the server listens on IPv4 only.

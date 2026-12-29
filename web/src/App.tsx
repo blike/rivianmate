@@ -12,6 +12,7 @@ import { HistoryPage } from './features/history/HistoryPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RivianConnectPage } from './features/auth/RivianConnectPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { ChangelogPage } from './features/settings/ChangelogPage';
 import { TripPage } from './features/trips/TripPage';
 import { TripsPage } from './features/trips/TripsPage';
 import { OutsideServicesPage } from './features/auth/OutsideServicesPage';
@@ -100,6 +101,7 @@ function Shell() {
             <Routes>
               {/* Settings needs no vehicle, so a broken connection can always be fixed. */}
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/changelog" element={<ChangelogPage />} />
               {vehicleId ? (
                 <>
                   <Route

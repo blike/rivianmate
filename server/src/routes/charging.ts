@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type {
+  ChargingCostMonthDto,
   ChargingCoverageDto,
   ChargingCurvePointDto,
   ChargingSessionDto,
@@ -71,6 +72,51 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
       const limit = listLimit(q);
       const rows = await (limit ? query.limit(limit) : query);
       return sessionDtos(ctx, request.params.id, q.after ? rows.reverse() : rows);
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/vehicles/:id/charging-cost-trend',
+    async (request): Promise<ChargingCostMonthDto[]> => {
+      // TeslaMate doesn't expose Rivian's pack-stored energy breakdown, so
+      // its sessions cannot be compared on a stored-kWh basis.
+      if (isTeslaMateVehicle(request.params.id)) return [];
+      const rows = await ctx.db
+        .select({
+          month: sql<string>`to_char(${chargingSessions.startedAt} AT TIME ZONE 'UTC', 'YYYY-MM')`,
+          currency: chargingSessions.currency,
+          cost: sql<number>`sum(${chargingSessions.cost}::double precision)`,
+          packKwh: sql<number>`sum(${chargingSessions.packKwh})`,
+          sessions: sql<number>`count(*)::int`,
+        })
+        .from(chargingSessions)
+        .where(
+          and(
+            eq(chargingSessions.vehicleId, request.params.id),
+            isNotNull(chargingSessions.endedAt),
+            isNotNull(chargingSessions.cost),
+            isNotNull(chargingSessions.currency),
+            isNotNull(chargingSessions.packKwh),
+            gt(chargingSessions.packKwh, 0),
+          ),
+        )
+        .groupBy(
+          sql`to_char(${chargingSessions.startedAt} AT TIME ZONE 'UTC', 'YYYY-MM')`,
+          chargingSessions.currency,
+        )
+        .orderBy(
+          sql`to_char(${chargingSessions.startedAt} AT TIME ZONE 'UTC', 'YYYY-MM')`,
+          chargingSessions.currency,
+        );
+      return rows
+        .filter(
+          (row) => row.packKwh > 0 && Number.isFinite(row.cost) && Number.isFinite(row.packKwh),
+        )
+        .map((row) => ({
+          ...row,
+          currency: row.currency!,
+          costPerStoredKwh: row.cost / row.packKwh,
+        }));
     },
   );
 

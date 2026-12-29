@@ -1,5 +1,115 @@
 # Changelog
 
+## v0.15.0 — 2026-12-29
+
+This update adds **user-selectable map styles** throughout RivianMate.
+
+### What's new
+
+- Adds a Map style preference under Settings → General.
+- Offers six basemap choices: RivianMate Night, Positron, Bright, Liberty, Dark and Fiord.
+- Retains RivianMate Night as the default for existing installations.
+- Applies the selected map style consistently across vehicle maps, location pickers and trip journey
+  maps.
+- Keeps map appearance independent of the application's Light/Dark theme.
+- Saves the map preference in the application database.
+- Preserves map camera position and restores route overlays, markers and other map features when
+  changing styles.
+
+### Compatibility
+
+- Existing installations retain their original map appearance.
+- No changes to vehicle configuration or external service credentials are required.
+
+### Migrations
+
+- None.
+
+## v0.14.2 — 2026-12-29
+
+This update hardens the production Docker image by removing unnecessary package-management tools
+from the runtime environment.
+
+### Security
+
+- Removes the globally installed npm package tree from the final production image.
+- Removes the `npm` and `npx` executables from the production runtime.
+- Retains Node.js and the application's production dependencies.
+- Build-stage tooling and dependency installation remain separate from the production runtime.
+
+### Compatibility
+
+- Validated application startup and health checks on both AMD64 and ARM64.
+- No application configuration changes or database migrations are required.
+
+### Migrations
+
+- None.
+
+## v0.14.1 — 2026-12-28
+
+This update adds **battery state-of-charge history to drive route profiles**.
+
+### What's new
+
+- Drive route profiles now show recorded battery state of charge (SOC) alongside vehicle speed.
+- Elevation remains on the secondary axis, while SOC shares the primary axis with speed.
+- SOC history is aligned with route timestamps and carried forward between recorded readings,
+  including on archived drives.
+
+### Data handling
+
+- Uses recorded battery history rather than estimated SOC values.
+- No new polling or database migration is required.
+
+### Migrations
+
+- None.
+
+## v0.14.0 — 2026-12-28
+
+This update adds **charging cost analytics** and **charge-based battery capacity estimates**, with
+more useful detail on charging sessions and charging speed.
+
+### What's new
+
+#### Battery capacity estimates
+
+- Health can estimate usable battery capacity from completed charging sessions, using the
+  vehicle-reported pack capacity and the change in state of charge.
+- Estimates show the number of qualifying sessions and the observed range, alongside the
+  vehicle-reported capacity. They are estimates from recorded charging data, not a direct battery
+  degradation measurement.
+
+#### Charging analytics
+
+- Completed charging sessions can show **cost per stored kWh**, making it easier to compare the
+  effective cost of energy added to the battery.
+- Charging curves show the recorded time from **20% to 80%** state of charge when the curve contains
+  enough valid observations.
+- The Charging page adds a monthly cost trend with weighted cost per stored kWh, session counts and
+  stored energy, grouped by currency.
+
+### Data handling
+
+- Cost-per-stored-kWh and monthly cost trends use completed sessions with recorded costs and valid
+  stored-energy values. Estimated home-rate costs and TeslaMate sessions are excluded from the
+  monthly Rivian charging-cost trend.
+- The 20–80% charge-time calculation uses recorded observations, not forecast points, and excludes
+  large gaps in the curve.
+- TeslaMate remains supported; Rivian-specific charge-based battery estimates are not generated for
+  TeslaMate vehicles.
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+### Migrations
+
+- None.
+
 ## v0.13.0 — 2026-12-09
 
 This update brings **API keys and a read-only API** for dashboards, home automation and scripts, and

@@ -114,11 +114,22 @@ export interface CreateApiKeyInput {
   expiresAt?: string | null;
 }
 
-export interface VersionResponse {
-  /** Package version, e.g. "0.3.0". */
+export interface InstalledVersion {
+  /** Package version, e.g. "0.15.0". */
   version: string | null;
-  /** Full git commit SHA the image was built from; null outside Docker builds. */
+  /** Full git commit SHA the image was built from. */
   commit: string | null;
+}
+
+export interface VersionResponse extends InstalledVersion {
+  /** Docker Hub repository used by this installation. */
+  imageRepository: string;
+  /** Latest stable version published to that repository. */
+  latestVersion: string | null;
+  /** Null means the check could not establish an answer. */
+  updateAvailable: boolean | null;
+  /** Time of the most recent successful Docker Hub check. */
+  updateCheckedAt: string | null;
 }
 
 export interface VehicleDto {
@@ -230,6 +241,9 @@ export interface UnitPreferences {
   temperature: 'F' | 'C';
 }
 
+/** App-wide basemap style, independent of the app's light/dark theme. */
+export type MapStyle = 'rivianmate-night' | 'positron' | 'bright' | 'liberty' | 'dark' | 'fiord';
+
 /** Which outside services finished drives are sent to. */
 export interface LookupSettings {
   /** Start and end addresses, from OpenStreetMap's Nominatim. */
@@ -283,6 +297,8 @@ export interface LocationPointDto {
   speedKmh: number | null;
   bearing: number | null;
   altitude: number | null;
+  /** Battery state of charge (%) held at this point in the drive; absent for sources without it. */
+  batteryLevel?: number | null;
   /** The drive it was recorded on, where known; null while parked. */
   driveId?: number | null;
 }
@@ -353,6 +369,16 @@ export interface DriveCoverageDto {
 /** When charging history starts: the first session's start, for going to a date. */
 export interface ChargingCoverageDto {
   since: string | null;
+}
+
+/** Monthly recorded charging cost divided by Rivian-reported pack-stored energy. */
+export interface ChargingCostMonthDto {
+  month: string;
+  currency: string;
+  cost: number;
+  packKwh: number;
+  sessions: number;
+  costPerStoredKwh: number;
 }
 
 export interface DrivePlaceDto {
@@ -459,6 +485,13 @@ export interface BatteryHealthDto {
   reported: { day: string; at: string; kwh: number }[];
   /** Parallax battery_characteristics field 6, or the pack's published usable capacity. */
   ratedCapacity: { kwh: number; at: string } | null;
+  /** Estimates from Rivian's reported pack-stored energy and session SoC gain. */
+  chargeEstimates: {
+    sessionId: number;
+    date: string;
+    socGain: number;
+    estimatedKwh: number;
+  }[];
 }
 
 /** The fitted wheel set's rotation reminder, from Parallax vehicle_wheels; distances in km. */

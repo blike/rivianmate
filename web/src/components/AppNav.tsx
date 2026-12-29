@@ -14,6 +14,7 @@ import {
 } from './AppIcons';
 import { Dot } from './Dot';
 import { VehicleMenu, vehicleName } from './VehicleMenu';
+import { ThemeSelector } from '../features/theme/ThemeSelector';
 
 export interface NavItem {
   to: string;
@@ -71,6 +72,7 @@ export function Sidebar(props: NavProps) {
           ))}
         </ul>
         <div className="mt-auto border-t border-(--hairline) pt-3">
+          <ThemeSelector />
           <SideLink {...SETTINGS} />
         </div>
       </nav>

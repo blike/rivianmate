@@ -436,6 +436,7 @@ describe('capacityHistory', () => {
       latest: null,
       reported: [],
       ratedCapacity: null,
+      chargeEstimates: [],
     });
   });
 });

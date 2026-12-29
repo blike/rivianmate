@@ -3,6 +3,7 @@ import type {
   BatteryHealthDto,
   BatteryWindowDto,
   ChargeSpanDto,
+  ChargingCostMonthDto,
   ChargingCurvePointDto,
   ChargingSessionDto,
   ConnectResponse,
@@ -39,6 +40,7 @@ import type {
   TirePressurePointDto,
   TireRotationDto,
   LookupSettings,
+  MapStyle,
   UnitPreferences,
   VehicleDto,
   VehicleInsightsDto,
@@ -96,8 +98,10 @@ export type {
   ChargingCurvePointDto,
   RivianDiagnosticsResponse,
   LookupSettings,
+  MapStyle,
   UnitPreferences,
   ChargingSessionDto,
+  ChargingCostMonthDto,
   ConnectResponse,
   DriveDetailDto,
   DriveDto,
@@ -239,6 +243,12 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(units),
     }),
+  mapStyle: async () => (await request<{ style: MapStyle }>('/api/settings/map-style')).style,
+  setMapStyle: (style: MapStyle) =>
+    request<{ style: MapStyle }>('/api/settings/map-style', {
+      method: 'PUT',
+      body: JSON.stringify({ style }),
+    }).then((response) => response.style),
   rivianDiagnostics: () => request<RivianDiagnosticsResponse>('/api/rivian/diagnostics'),
   feedLatest: (feedId: string) =>
     request<FeedLatestData>(`/api/rivian/feeds/${encodeURIComponent(feedId)}/latest`),
@@ -326,6 +336,8 @@ export const api = {
   /** As `drives`, for charging sessions. */
   chargingSessions: (id: string, q: ListWindow = {}) =>
     request<ChargingSessionDto[]>(`/api/vehicles/${id}/charging-sessions${listQuery(q)}`),
+  chargingCostTrend: (id: string) =>
+    request<ChargingCostMonthDto[]>(`/api/vehicles/${id}/charging-cost-trend`),
   updateSessionCost: (sessionId: number, cost: string | null) =>
     request<ChargingSessionDto>(`/api/charging-sessions/${sessionId}`, {
       method: 'PATCH',

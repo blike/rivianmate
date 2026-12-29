@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { VersionResponse } from './api-types.js';
+import type { InstalledVersion } from './api-types.js';
 
 const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i;
 
@@ -10,7 +10,7 @@ const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i;
  * each release); `commit` is baked into the Docker image at build time, so
  * builds between releases can be told apart.
  */
-export function loadVersion(env: NodeJS.ProcessEnv = process.env): VersionResponse {
+export function loadVersion(env: NodeJS.ProcessEnv = process.env): InstalledVersion {
   // src/version.ts in dev and dist/version.js in the image both sit one
   // level below the server's package.json.
   const packagePath = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');

@@ -66,9 +66,10 @@ jobs:
       - name: Tag the validated commit image
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
+          IMAGE_REPOSITORY: ${{ github.repository_owner }}/rivianmate
         run: |
           set -euo pipefail
-          image=mitchvitale/rivianmate
+          image="$IMAGE_REPOSITORY"
           commit=$(git rev-parse HEAD)
           source="$image:$commit"
           args=()

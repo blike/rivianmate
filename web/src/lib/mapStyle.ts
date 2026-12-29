@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { MapStyle } from '@server/api-types';
 
 /**
  * Basemap palette, derived from the app's tokens (index.css): warm
@@ -40,6 +41,27 @@ export const BASEMAP = {
   /** Glyph URL template with {fontstack} and {range}. */
   glyphsUrl: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
 } as const;
+
+/** User-selectable basemaps. This preference is independent of app appearance. */
+export const MAP_STYLES: readonly {
+  value: MapStyle;
+  label: string;
+  detail: string;
+}[] = [
+  { value: 'rivianmate-night', label: 'RivianMate Night', detail: 'Original dark style' },
+  { value: 'positron', label: 'Positron', detail: 'Light and minimal' },
+  { value: 'bright', label: 'Bright', detail: 'Colorful and detailed' },
+  { value: 'liberty', label: 'Liberty', detail: 'Balanced general-purpose map' },
+  { value: 'dark', label: 'Dark', detail: 'Dark, high-contrast style' },
+  { value: 'fiord', label: 'Fiord', detail: 'Muted, subdued colors' },
+];
+
+/** MapLibre accepts either an inline style specification or a hosted style URL. */
+export function mapStyleSpec(style: MapStyle): StyleSpecification | string {
+  return style === 'rivianmate-night'
+    ? themedStyle()
+    : `https://tiles.openfreemap.org/styles/${style}`;
+}
 
 const FONT_REGULAR = ['Noto Sans Regular'];
 const FONT_BOLD = ['Noto Sans Bold'];

@@ -22,6 +22,7 @@ import {
   type TeslaMateSettingsDto,
   type ChargingSettings,
   type LookupSettings,
+  type MapStyle,
   type SavedLocation,
   type SavedLocationInput,
   type TripActivityRef,
@@ -435,6 +436,20 @@ export function useSetLookupSettings() {
   });
 }
 
+export function useMapStyle() {
+  return useQuery({ queryKey: ['mapStyle'], queryFn: api.mapStyle, staleTime: Infinity });
+}
+
+export function useSetMapStyle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (style: MapStyle) => api.setMapStyle(style),
+    onMutate: (style) => queryClient.setQueryData(['mapStyle'], style),
+    onSuccess: (style) => queryClient.setQueryData(['mapStyle'], style),
+    onError: () => queryClient.invalidateQueries({ queryKey: ['mapStyle'] }),
+  });
+}
+
 export function useChargingSettings() {
   return useQuery({
     queryKey: ['chargingSettings'],
@@ -502,7 +517,12 @@ export function useTestNotifications() {
 }
 
 export function useVersion() {
-  return useQuery({ queryKey: ['version'], queryFn: api.version, staleTime: Infinity });
+  return useQuery({
+    queryKey: ['version'],
+    queryFn: api.version,
+    staleTime: 60 * 60 * 1000,
+    refetchInterval: 6 * 60 * 60 * 1000,
+  });
 }
 
 export function useRivianDiagnostics(live = true) {

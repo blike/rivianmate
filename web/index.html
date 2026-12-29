@@ -8,13 +8,24 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0e0e0d" />
-    <!-- Paint the app background before the stylesheet loads. -->
-    <style>
-      html {
-        background: #0e0e0d;
-        color-scheme: dark;
-      }
-    </style>
+    <script>
+      (() => {
+        let mode = 'dark';
+        try {
+          const stored = localStorage.getItem('rivianmate-theme');
+          if (stored === 'light' || stored === 'dark' || stored === 'system') mode = stored;
+        } catch {}
+        const dark =
+          mode === 'dark' ||
+          (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const theme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', dark ? '#0e0e0d' : '#f5f5f2');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

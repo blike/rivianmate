@@ -4,6 +4,8 @@ import {
   useLookupSettings,
   useSetChargingSettings,
   useSetLookupSettings,
+  useMapStyle,
+  useSetMapStyle,
   useSetUnits,
   useUnits,
   useVehicles,
@@ -14,6 +16,7 @@ import { SettingRow, SettingsGroup, Switch } from './SettingsControls';
 import { AccountsPanel } from './AccountsPanel';
 import { LOOKUPS } from './LookupDetails';
 import { Segmented } from '../../components/Segmented';
+import { MAP_STYLES } from '../../lib/mapStyle';
 
 const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP', 'AUD'];
 
@@ -28,6 +31,8 @@ export function GeneralSection(props: {
   const setCharging = useSetChargingSettings();
   const { data: lookups } = useLookupSettings();
   const setLookups = useSetLookupSettings();
+  const { data: mapStyle } = useMapStyle();
+  const setMapStyle = useSetMapStyle();
 
   return (
     <>
@@ -104,6 +109,21 @@ export function GeneralSection(props: {
             options={CURRENCIES}
             disabled={!charging || setCharging.isPending}
             onChange={(currency) => setCharging.mutate({ currency })}
+          />
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Map display"
+        note="This setting applies to every map and is independent of the app's Light/Dark appearance."
+      >
+        <SettingRow label="Map style" description="Choose the basemap used throughout RivianMate.">
+          <Select
+            label="Map style"
+            value={mapStyle ?? 'rivianmate-night'}
+            options={MAP_STYLES}
+            disabled={!mapStyle || setMapStyle.isPending}
+            onChange={(style) => setMapStyle.mutate(style)}
           />
         </SettingRow>
       </SettingsGroup>

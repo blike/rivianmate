@@ -8,8 +8,9 @@ import type {
   Popup,
 } from 'maplibre-gl';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMapStyle } from '../../api/hooks';
 import { loadMaplibre } from '../../lib/maplibre';
-import { themedStyle } from '../../lib/mapStyle';
+import { mapStyleSpec } from '../../lib/mapStyle';
 import {
   type JourneyLeg,
   type JourneyRoad,
@@ -296,6 +297,10 @@ export function JourneyMap(props: {
   hoverAt: [number, number] | null;
   describeStop: (stop: JourneyStop) => string;
 }) {
+  const { data: selectedMapStyle } = useMapStyle();
+  const mapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
+  const appliedMapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
+  const [styleRevision, setStyleRevision] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const maplibreRef = useRef<Awaited<ReturnType<typeof loadMaplibre>> | null>(null);
@@ -309,6 +314,7 @@ export function JourneyMap(props: {
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
+    mapStyleRef.current = selectedMapStyle ?? 'rivianmate-night';
   });
 
   const places = useMemo(() => stopPlaces(props.stops), [props.stops]);
@@ -332,7 +338,7 @@ export function JourneyMap(props: {
       ]);
       map = new maplibre.Map({
         container,
-        style: themedStyle(),
+        style: mapStyleSpec(mapStyleRef.current),
         ...(start ? { bounds: start, fitBoundsOptions: FIT } : { center: [0, 20], zoom: 1 }),
         attributionControl: false,
         dragRotate: false,
@@ -342,7 +348,27 @@ export function JourneyMap(props: {
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
       map.addControl(new maplibre.AttributionControl({ compact: true }), 'bottom-right');
-      map.on('load', () => {
+      map.on('click', (e) => {
+        const features =
+          map && map.getLayer('journey-hit')
+            ? map.queryRenderedFeatures(e.point, { layers: ['journey-hit'] })
+            : [];
+        const id = features[0]?.properties?.driveId as number | undefined;
+        latest.current.onSelect(id != null ? { kind: 'drive', id } : null);
+      });
+      map.on('mousemove', (e) => {
+        if (!map?.getLayer('journey-hit')) return;
+        const features = map.queryRenderedFeatures(e.point, { layers: ['journey-hit'] });
+        map.getCanvas().style.cursor = features.length ? 'pointer' : '';
+      });
+      map.on('mouseout', () => {
+        if (map) map.getCanvas().style.cursor = '';
+      });
+      map.on('zoomend', () => {
+        if (map) declutter(map, markerStops.current);
+      });
+      appliedMapStyleRef.current = mapStyleRef.current;
+      map.on('style.load', () => {
         if (!map) return;
         map.addImage(ARROW, arrowImage());
         map.addSource(LEGS, { type: 'geojson', data: EMPTY });
@@ -452,24 +478,7 @@ export function JourneyMap(props: {
             'line-offset': OFFSET,
           },
         });
-        map.on('click', 'journey-hit', (e) => {
-          const id = e.features?.[0]?.properties?.driveId as number | undefined;
-          if (id != null) latest.current.onSelect({ kind: 'drive', id });
-        });
-        map.on('click', (e) => {
-          if (!map?.queryRenderedFeatures(e.point, { layers: ['journey-hit'] }).length) {
-            latest.current.onSelect(null);
-          }
-        });
-        map.on('zoomend', () => {
-          if (map) declutter(map, markerStops.current);
-        });
-        map.on('mouseenter', 'journey-hit', () => {
-          if (map) map.getCanvas().style.cursor = 'pointer';
-        });
-        map.on('mouseleave', 'journey-hit', () => {
-          if (map) map.getCanvas().style.cursor = '';
-        });
+        setStyleRevision((revision) => revision + 1);
         setReady(true);
       });
       observer = new ResizeObserver(() => map?.resize());
@@ -489,6 +498,15 @@ export function JourneyMap(props: {
     };
   }, []);
 
+  // Apply the saved global map style without changing the camera.
+  useEffect(() => {
+    if (!selectedMapStyle) return;
+    const map = mapRef.current;
+    if (!map || appliedMapStyleRef.current === selectedMapStyle) return;
+    appliedMapStyleRef.current = selectedMapStyle;
+    map.setStyle(mapStyleSpec(selectedMapStyle), { diff: false });
+  }, [selectedMapStyle]);
+
   // The routes.
   const legsKey = props.legs.map((l) => `${l.id}:${l.points.length}:${l.color}`).join(',');
   useEffect(() => {
@@ -498,7 +516,7 @@ export function JourneyMap(props: {
     (map.getSource(ROADS) as GeoJSONSource | undefined)?.setData(
       roadFeatures(journeyRoads(latest.current.legs)),
     );
-  }, [legsKey, ready]);
+  }, [legsKey, ready, styleRevision]);
 
   // The stops, one marker a place.
   const stopsKey = props.stops
@@ -557,7 +575,7 @@ export function JourneyMap(props: {
       );
     }
     declutter(map, markerStops.current);
-  }, [focusDrive, focusDay, replay, ready]);
+  }, [focusDrive, focusDay, replay, ready, styleRevision]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -605,7 +623,7 @@ export function JourneyMap(props: {
       .setLngLat(entry.marker.getLngLat())
       .setDOMContent(popupContent(entry.stops, latest.current.describeStop))
       .addTo(map);
-  }, [selectedStop, selectedCharge, stopsKey, ready]);
+  }, [selectedStop, selectedCharge, stopsKey, ready, styleRevision]);
 
   // The replay: draws what's been driven so far, the head at its tip.
   useEffect(() => {
@@ -641,7 +659,7 @@ export function JourneyMap(props: {
         headRef.current.setLngLat(toLngLat(frame.head));
       }
     }
-  }, [replay, legsKey, ready]);
+  }, [replay, legsKey, ready, styleRevision]);
 
   // Where the pointer is along the charts.
   const hoverLat = props.hoverAt?.[0];
@@ -664,7 +682,7 @@ export function JourneyMap(props: {
     } else {
       hoverRef.current.setLngLat([hoverLon, hoverLat]);
     }
-  }, [hoverLat, hoverLon, ready]);
+  }, [hoverLat, hoverLon, ready, styleRevision]);
 
   return <div ref={containerRef} className="rm-map" style={{ height: '100%', width: '100%' }} />;
 }

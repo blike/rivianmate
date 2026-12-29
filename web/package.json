@@ -1,7 +1,7 @@
 {
   "name": "@rivianmate/web",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.15.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -17,6 +17,7 @@
     "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.5",
     "recharts": "^3.11.0"
   },
