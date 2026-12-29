@@ -1,8 +1,9 @@
 import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, LngLatBoundsLike, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMapStyle } from '../api/hooks';
 import { loadMaplibre } from '../lib/maplibre';
-import { MAP_THEME, themedStyle } from '../lib/mapStyle';
+import { MAP_THEME, mapStyleSpec } from '../lib/mapStyle';
 
 export const MAP_HEIGHT = '20rem';
 
@@ -223,6 +224,10 @@ export function VehicleMap(props: {
   /** Navigation's planned route, stops and destination. */
   plan?: Plan | null;
 }) {
+  const { data: selectedMapStyle } = useMapStyle();
+  const mapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
+  const appliedMapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
+  const [styleRevision, setStyleRevision] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
@@ -234,6 +239,7 @@ export function VehicleMap(props: {
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
+    mapStyleRef.current = selectedMapStyle ?? 'rivianmate-night';
   });
 
   // Create the map once.
@@ -252,7 +258,7 @@ export function VehicleMap(props: {
       const bounds = framing(latest.current);
       map = new maplibre.Map({
         container,
-        style: themedStyle(),
+        style: mapStyleSpec(mapStyleRef.current),
         ...(bounds
           ? { bounds, fitBoundsOptions: FIT }
           : { center: [lon, lat] as [number, number], zoom: 14 }),
@@ -272,9 +278,11 @@ export function VehicleMap(props: {
           .setLngLat([lon, lat])
           .addTo(map);
       }
-      map.on('load', () => {
+      appliedMapStyleRef.current = mapStyleRef.current;
+      map.on('style.load', () => {
         if (!map) return;
         addRouteLayers(map, latest.current.variant === 'history');
+        setStyleRevision((revision) => revision + 1);
         setReady(true);
       });
       // Until the viewer pans or zooms, a route stays framed as its panel resizes.
@@ -303,6 +311,15 @@ export function VehicleMap(props: {
     };
   }, []);
 
+  // Apply the saved global map style without changing the camera.
+  useEffect(() => {
+    if (!selectedMapStyle) return;
+    const map = mapRef.current;
+    if (!map || appliedMapStyleRef.current === selectedMapStyle) return;
+    appliedMapStyleRef.current = selectedMapStyle;
+    map.setStyle(mapStyleSpec(selectedMapStyle), { diff: false });
+  }, [selectedMapStyle]);
+
   // Vehicle position and heading; follow it unless showing a fixed route.
   useEffect(() => {
     const marker = markerRef.current;
@@ -324,6 +341,7 @@ export function VehicleMap(props: {
     : trail
       ? `${trail.length}|${trail[0]}|${trail.at(-1)}`
       : '';
+  const framedTrailKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
@@ -380,11 +398,14 @@ export function VehicleMap(props: {
         : EMPTY,
     );
     (map.getSource(ROUTE_START) as GeoJSONSource | undefined)?.setData(start);
-    const route = framing(latest.current);
-    if (route) map.fitBounds(route, { ...FIT, duration: 0 });
-    else if (latest.current.variant === 'history' && coords.length === 1)
-      map.jumpTo({ center: coords[0]!, zoom: 14 });
-  }, [trailKey, ready]);
+    if (framedTrailKeyRef.current !== trailKey) {
+      framedTrailKeyRef.current = trailKey;
+      const route = framing(latest.current);
+      if (route) map.fitBounds(route, { ...FIT, duration: 0 });
+      else if (latest.current.variant === 'history' && coords.length === 1)
+        map.jumpTo({ center: coords[0]!, zoom: 14 });
+    }
+  }, [trailKey, ready, styleRevision]);
 
   // A marked point on the route, moved without re-framing the map.
   const [hoverLat, hoverLon] = props.highlight ?? [null, null];
@@ -405,13 +426,14 @@ export function VehicleMap(props: {
           }
         : EMPTY,
     );
-  }, [hoverLat, hoverLon, ready]);
+  }, [hoverLat, hoverLon, ready, styleRevision]);
 
   // The planned route, redrawn when navigation recalculates it.
   const plan = props.plan;
   const planKey = plan
     ? `${plan.destination}|${plan.stops?.map((s) => `${s.at}:${s.name}`).join(';')}|${plan.route?.length}|${plan.route?.[0]}|${plan.route?.at(-1)}`
     : '';
+  const framedPlanKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
@@ -452,9 +474,12 @@ export function VehicleMap(props: {
             .addTo(map),
         )
       : [];
-    const route = framing(latest.current);
-    if (route) map.fitBounds(route, { ...FIT, duration: 0 });
-  }, [planKey, ready]);
+    if (framedPlanKeyRef.current !== planKey) {
+      framedPlanKeyRef.current = planKey;
+      const route = framing(latest.current);
+      if (route) map.fitBounds(route, { ...FIT, duration: 0 });
+    }
+  }, [planKey, ready, styleRevision]);
 
   return (
     <div

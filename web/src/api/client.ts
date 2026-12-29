@@ -40,6 +40,7 @@ import type {
   TirePressurePointDto,
   TireRotationDto,
   LookupSettings,
+  MapStyle,
   UnitPreferences,
   VehicleDto,
   VehicleInsightsDto,
@@ -97,6 +98,7 @@ export type {
   ChargingCurvePointDto,
   RivianDiagnosticsResponse,
   LookupSettings,
+  MapStyle,
   UnitPreferences,
   ChargingSessionDto,
   ChargingCostMonthDto,
@@ -241,6 +243,12 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(units),
     }),
+  mapStyle: async () => (await request<{ style: MapStyle }>('/api/settings/map-style')).style,
+  setMapStyle: (style: MapStyle) =>
+    request<{ style: MapStyle }>('/api/settings/map-style', {
+      method: 'PUT',
+      body: JSON.stringify({ style }),
+    }).then((response) => response.style),
   rivianDiagnostics: () => request<RivianDiagnosticsResponse>('/api/rivian/diagnostics'),
   feedLatest: (feedId: string) =>
     request<FeedLatestData>(`/api/rivian/feeds/${encodeURIComponent(feedId)}/latest`),

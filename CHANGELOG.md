@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.15.0 — 2026-12-29
+
+This update adds **user-selectable map styles** throughout RivianMate.
+
+### What's new
+
+- Adds a Map style preference under Settings → General.
+- Offers six basemap choices: RivianMate Night, Positron, Bright, Liberty, Dark and Fiord.
+- Retains RivianMate Night as the default for existing installations.
+- Applies the selected map style consistently across vehicle maps, location pickers and trip journey
+  maps.
+- Keeps map appearance independent of the application's Light/Dark theme.
+- Saves the map preference in the application database.
+- Preserves map camera position and restores route overlays, markers and other map features when
+  changing styles.
+
+### Compatibility
+
+- Existing installations retain their original map appearance.
+- No changes to vehicle configuration or external service credentials are required.
+
+### Migrations
+
+- None.
+
 ## v0.14.2 — 2026-12-29
 
 This update hardens the production Docker image by removing unnecessary package-management tools

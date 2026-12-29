@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { LookupSettings } from '../api-types.js';
+import type { LookupSettings, MapStyle } from '../api-types.js';
 import { buildApp } from '../app.js';
 import type { AppContext } from '../context.js';
 import { TokenCrypto } from '../crypto.js';
@@ -29,6 +29,14 @@ describe.skipIf(!url)('lookup settings with Postgres', () => {
     app.inject({
       method: payload ? 'PUT' : 'GET',
       url: '/api/settings/lookups',
+      payload,
+      cookies: { rivianmate_session: cookie },
+    });
+
+  const mapStyle = (payload?: { style: MapStyle } | Record<string, unknown>) =>
+    app.inject({
+      method: payload ? 'PUT' : 'GET',
+      url: '/api/settings/map-style',
       payload,
       cookies: { rivianmate_session: cookie },
     });
@@ -67,6 +75,23 @@ describe.skipIf(!url)('lookup settings with Postgres', () => {
   it('has both lookups on for installs set up before there was a choice', async () => {
     await handle.sql`DELETE FROM app_settings WHERE key LIKE 'outside_lookups%'`;
     expect((await lookups()).json()).toEqual({ addresses: true, weather: true });
+  });
+
+  it('defaults to RivianMate Night', async () => {
+    expect((await mapStyle()).json()).toEqual({ style: 'rivianmate-night' });
+  });
+
+  it('persists the selected map style', async () => {
+    const saved = await mapStyle({ style: 'positron' });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toEqual({ style: 'positron' });
+    expect((await mapStyle()).json()).toEqual({ style: 'positron' });
+  });
+
+  it('rejects an unsupported map style', async () => {
+    const response = await mapStyle({ style: 'automatic' });
+    expect(response.statusCode).toBe(400);
+    expect((await mapStyle()).json()).toEqual({ style: 'rivianmate-night' });
   });
 
   it('stores a change and applies it straight away', async () => {

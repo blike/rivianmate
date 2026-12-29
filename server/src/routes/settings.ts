@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { LookupSettings, UnitPreferences, VersionResponse } from '../api-types.js';
+import type { LookupSettings, MapStyle, UnitPreferences, VersionResponse } from '../api-types.js';
 import type { AppContext } from '../context.js';
 import { appSettings } from '../db/schema.js';
 import { type ChargingSettings, DEFAULT_CHARGING } from '../services/locations.js';
@@ -11,6 +11,7 @@ import { checkDockerUpdate } from '../docker-updates.js';
 const UNITS_KEY = 'display_units';
 const HOME_CHARGING_KEY = 'home_charging';
 const LOOKUPS_KEY = 'outside_lookups';
+const MAP_STYLE_KEY = 'map_style';
 /** Set at first-run setup until the lookups are chosen; both stay off meanwhile. */
 const LOOKUPS_PENDING_KEY = 'outside_lookups_pending';
 
@@ -53,6 +54,29 @@ export async function getUnitPreferences(ctx: SettingsContext): Promise<UnitPref
   } catch (err) {
     ctx.log?.warn({ err }, 'stored unit preferences are unreadable; using defaults');
     return DEFAULT_UNITS;
+  }
+}
+
+/** Preserve the existing map appearance for installations without a saved choice. */
+export const DEFAULT_MAP_STYLE: MapStyle = 'rivianmate-night';
+
+export const mapStyleSchema = z.enum([
+  'rivianmate-night',
+  'positron',
+  'bright',
+  'liberty',
+  'dark',
+  'fiord',
+]);
+
+export async function getMapStyle(ctx: SettingsContext): Promise<MapStyle> {
+  const rows = await ctx.db.select().from(appSettings).where(eq(appSettings.key, MAP_STYLE_KEY));
+  if (!rows[0]) return DEFAULT_MAP_STYLE;
+  try {
+    return mapStyleSchema.parse(JSON.parse(rows[0].value));
+  } catch (err) {
+    ctx.log?.warn({ err }, 'stored map style is unreadable; using default');
+    return DEFAULT_MAP_STYLE;
   }
 }
 
@@ -140,6 +164,20 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   app.get('/api/settings/units', async (): Promise<UnitPreferences> => getUnitPreferences(ctx));
+
+  app.get('/api/settings/map-style', async (): Promise<{ style: MapStyle }> => ({
+    style: await getMapStyle(ctx),
+  }));
+
+  app.put('/api/settings/map-style', async (request): Promise<{ style: MapStyle }> => {
+    const { style } = z.object({ style: mapStyleSchema }).parse(request.body);
+    const value = JSON.stringify(style);
+    await ctx.db
+      .insert(appSettings)
+      .values({ key: MAP_STYLE_KEY, value })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value } });
+    return { style };
+  });
 
   app.get('/api/settings/charging', async (): Promise<ChargingSettings> =>
     getChargingSettings(ctx),

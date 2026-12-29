@@ -241,6 +241,9 @@ export interface UnitPreferences {
   temperature: 'F' | 'C';
 }
 
+/** App-wide basemap style, independent of the app's light/dark theme. */
+export type MapStyle = 'rivianmate-night' | 'positron' | 'bright' | 'liberty' | 'dark' | 'fiord';
+
 /** Which outside services finished drives are sent to. */
 export interface LookupSettings {
   /** Start and end addresses, from OpenStreetMap's Nominatim. */

@@ -21,7 +21,6 @@
         const theme = dark ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
-        document.documentElement.style.background = dark ? '#0e0e0d' : '#f5f5f2';
         document
           .querySelector('meta[name="theme-color"]')
           ?.setAttribute('content', dark ? '#0e0e0d' : '#f5f5f2');

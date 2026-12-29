@@ -3,7 +3,8 @@ import type { GeoJSONSource, LngLatBoundsLike, Map as MapLibreMap } from 'maplib
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { circlePolygon, haversineKm } from '../lib/geo';
 import { loadMaplibre } from '../lib/maplibre';
-import { MAP_THEME, themedStyle } from '../lib/mapStyle';
+import { MAP_THEME, mapStyleSpec } from '../lib/mapStyle';
+import { useMapStyle } from '../api/hooks';
 
 const AREA = 'area';
 const OTHERS = 'others';
@@ -53,11 +54,15 @@ export function LocationPicker(props: {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
+  const { data: selectedMapStyle } = useMapStyle();
+  const mapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
+  const appliedMapStyleRef = useRef(selectedMapStyle ?? 'rivianmate-night');
 
-  // The latest props, readable from the one-time map setup below.
+  // The latest props and map preference, readable from the one-time map setup.
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
+    mapStyleRef.current = selectedMapStyle ?? 'rivianmate-night';
   });
 
   useEffect(() => {
@@ -71,7 +76,7 @@ export function LocationPicker(props: {
       if (cancelled) return;
       map = new maplibre.Map({
         container,
-        style: themedStyle(),
+        style: mapStyleSpec(mapStyleRef.current),
         bounds: bounds(latest.current.area),
         fitBoundsOptions: FIT,
         attributionControl: false,
@@ -82,7 +87,8 @@ export function LocationPicker(props: {
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
       map.addControl(new maplibre.AttributionControl({ compact: true }), 'bottom-right');
-      map.on('load', () => {
+      appliedMapStyleRef.current = mapStyleRef.current;
+      map.on('style.load', () => {
         if (!map) return;
         map.addSource(OTHERS, { type: 'geojson', data: collection(latest.current.others) });
         map.addSource(AREA, { type: 'geojson', data: collection([latest.current.area]) });
@@ -139,6 +145,14 @@ export function LocationPicker(props: {
       mapRef.current = null;
     };
   }, []);
+
+  // Apply the global map preference without changing the current camera.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedMapStyle || appliedMapStyleRef.current === selectedMapStyle) return;
+    appliedMapStyleRef.current = selectedMapStyle;
+    map.setStyle(mapStyleSpec(selectedMapStyle), { diff: false });
+  }, [selectedMapStyle]);
 
   // A center set from outside (a search result, the vehicle) moves the map.
   const { lat, lon, radiusM } = props.area;

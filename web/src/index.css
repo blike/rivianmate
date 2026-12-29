@@ -98,6 +98,10 @@ body,
   height: 100%;
 }
 
+html {
+  background: var(--surface-0);
+}
+
 body {
   background: var(--surface-0);
   color: var(--text-primary);

@@ -22,6 +22,7 @@ import {
   type TeslaMateSettingsDto,
   type ChargingSettings,
   type LookupSettings,
+  type MapStyle,
   type SavedLocation,
   type SavedLocationInput,
   type TripActivityRef,
@@ -432,6 +433,20 @@ export function useSetLookupSettings() {
       void queryClient.invalidateQueries({ queryKey: ['drive'] });
     },
     onError: () => queryClient.invalidateQueries({ queryKey: ['lookups'] }),
+  });
+}
+
+export function useMapStyle() {
+  return useQuery({ queryKey: ['mapStyle'], queryFn: api.mapStyle, staleTime: Infinity });
+}
+
+export function useSetMapStyle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (style: MapStyle) => api.setMapStyle(style),
+    onMutate: (style) => queryClient.setQueryData(['mapStyle'], style),
+    onSuccess: (style) => queryClient.setQueryData(['mapStyle'], style),
+    onError: () => queryClient.invalidateQueries({ queryKey: ['mapStyle'] }),
   });
 }
 
