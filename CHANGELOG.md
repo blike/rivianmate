@@ -1,5 +1,11 @@
 # Changelog
 
+## Docker image: Debian 13 (Trixie)
+
+- Migrates build, runtime-dependency, and production Docker stages from Alpine Linux to Debian 13 Trixie slim.
+- Replaces the `wget` container health check with Node.js's built-in `fetch`.
+- Retains multi-platform AMD64 and ARM64 build support.
+
 ## v0.13.0 — 2026-12-09
 
 This update brings **API keys and a read-only API** for dashboards, home automation and scripts, and
