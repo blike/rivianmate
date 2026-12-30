@@ -39,6 +39,12 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       collapsed: false,
+      label: 'Features',
+      items: ['features/insights-beta'],
+    },
+    {
+      type: 'category',
+      collapsed: false,
       label: 'Community',
       items: ['community/projects'],
     },

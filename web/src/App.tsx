@@ -9,6 +9,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
 import { HealthPage } from './features/health/HealthPage';
 import { HistoryPage } from './features/history/HistoryPage';
+import { InsightsPage } from './features/insights/InsightsPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RivianConnectPage } from './features/auth/RivianConnectPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -113,6 +114,7 @@ function Shell() {
                     }
                   />
                   <Route path="/history" element={<HistoryPage vehicleId={vehicleId} />} />
+                  <Route path="/insights" element={<InsightsPage vehicleId={vehicleId} />} />
                   <Route path="/drives" element={<DrivesPage vehicleId={vehicleId} />} />
                   <Route path="/trips" element={<TripsPage vehicleId={vehicleId} />} />
                   <Route path="/trips/:tripId" element={<TripPage vehicleId={vehicleId} />} />

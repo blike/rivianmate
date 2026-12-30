@@ -19,6 +19,7 @@ export interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
+  beta?: boolean;
 }
 
 export const NAV: NavItem[] = [
@@ -28,8 +29,9 @@ export const NAV: NavItem[] = [
   { to: '/trips', label: 'Trips', icon: <TripsIcon /> },
   { to: '/charging', label: 'Charging', icon: <ChargingIcon /> },
   { to: '/health', label: 'Health', icon: <HealthIcon /> },
+  { to: '/insights', label: 'Insights', icon: <HistoryIcon />, beta: true },
 ];
-const SETTINGS = { to: '/settings', label: 'Settings', icon: <SettingsIcon /> };
+const SETTINGS: NavItem = { to: '/settings', label: 'Settings', icon: <SettingsIcon /> };
 
 /** Matches Tailwind's `lg`, where the sidebar takes over from the top bar. */
 const WIDE = '(min-width: 1024px)';
@@ -78,7 +80,7 @@ export function Sidebar(props: NavProps) {
   );
 }
 
-function SideLink(props: { to: string; label: string; icon: ReactNode }) {
+function SideLink(props: { to: string; label: string; icon: ReactNode; beta?: boolean }) {
   return (
     <NavLink
       to={props.to}
@@ -108,7 +110,12 @@ function SideLink(props: { to: string; label: string; icon: ReactNode }) {
           >
             {props.icon}
           </span>
-          {props.label}
+          <span>{props.label}</span>
+          {props.beta && (
+            <span className="ml-auto rounded border border-(--hairline) px-1 py-0.5 text-[0.55rem] font-semibold tracking-wider text-(--text-muted)">
+              BETA
+            </span>
+          )}
         </>
       )}
     </NavLink>
@@ -318,7 +325,12 @@ export function MobileBar(props: NavProps) {
                       }
                     >
                       <span className="opacity-80">{item.icon}</span>
-                      {item.label}
+                      <span>{item.label}</span>
+                      {item.beta && (
+                        <span className="ml-auto rounded border border-(--hairline) px-1.5 py-0.5 text-[0.6rem] font-semibold tracking-wider text-(--text-muted)">
+                          BETA
+                        </span>
+                      )}
                     </NavLink>
                   </li>
                 ))}

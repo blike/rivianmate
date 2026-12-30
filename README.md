@@ -45,6 +45,16 @@ a dashboard you can open from anywhere.
 - The weather on each drive (temperature, conditions, wind), and efficiency charted by temperature,
   speed, climb, length and weather.
 
+### Insights (Beta)
+
+- Experimental summaries of driving efficiency, energy consumption, elevation,
+  charging performance, and parked-energy usage.
+- Load older drives to expand driving-history coverage and older charging
+  sessions to browse additional charging history.
+- Results distinguish reported and estimated values where available. See the
+  [Insights Beta documentation](website/docs/features/insights-beta.md) for
+  calculation details and current limitations.
+
 ### Trips
 
 - A trip is its dates. Pick the day it started: it runs until you got home, or to the day you pick,
