@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** What to show while the model works. Only for fun: none of it is progress. */
+/** What the assistant is up to while the model works. Only for fun: none of it is progress. */
 export const WAITING_LINES = [
   'Sketching it in the mud',
   'Checking the frunk',
@@ -46,13 +46,13 @@ export function Waiting(props: { since: number }) {
   }, []);
   const seconds = Math.floor(Math.max(0, now - props.since) / 1000);
   return (
-    <div className="card p-5 text-sm text-(--text-muted)">
+    <div className="py-1 text-sm text-(--text-muted)">
       {/* Said once; a screen reader shouldn't have to sit through the rest. */}
       <span role="status" className="sr-only">
         Looking that up…
       </span>
-      <p aria-hidden className="flex justify-between gap-4">
-        <span>{waitingLine(props.since, now)}…</span>
+      <p aria-hidden className="flex gap-3">
+        <span className="motion-safe:animate-pulse">{waitingLine(props.since, now)}…</span>
         <span className="shrink-0 tabular-nums">{seconds} s</span>
       </p>
     </div>

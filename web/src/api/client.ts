@@ -432,9 +432,12 @@ export const api = {
     messages: AskMessage[],
     /** What the conversation was held with; refused if the settings have changed since. */
     settings: Pick<AskSettingsDto, 'baseUrl' | 'includePersonal'>,
+    /** Stops the model too, not just the wait for it. */
+    signal: AbortSignal,
   ) =>
     request<AskAnswerDto>(`/api/vehicles/${vehicleId}/ask`, {
       method: 'POST',
+      signal,
       body: JSON.stringify({
         messages,
         ...settings,

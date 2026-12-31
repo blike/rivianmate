@@ -61,7 +61,9 @@ export function PulseIcon() {
 export function AskIcon() {
   return (
     <NavIcon>
-      <path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5l-3 2.5V11H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM5 5.75h6M5 8.25h4" />
+      <rect x="1.5" y="4.25" width="3.75" height="7.5" rx="1.875" />
+      <rect x="10.75" y="4.25" width="3.75" height="7.5" rx="1.875" />
+      <path d="M7.25 8h1.5" />
     </NavIcon>
   );
 }

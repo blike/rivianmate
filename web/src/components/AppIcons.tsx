@@ -80,12 +80,13 @@ export function HealthIcon() {
   );
 }
 
-/** A question in a speech bubble. */
-export function AskIcon() {
+/** RivianMate's logo, headlights and light bar; the bar in the accent where it stands for the app. */
+export function AskIcon(props: { bar?: string }) {
   return (
     <Icon>
-      <path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 4v-4h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" />
-      <path d="M10 8.9a2 2 0 1 1 2.8 1.85c-.5.2-.8.5-.8 1M12 13.8h.01" />
+      <rect x="2" y="6.5" width="5.7" height="11" rx="2.85" />
+      <rect x="16.3" y="6.5" width="5.7" height="11" rx="2.85" />
+      <path d="M10 12h4" stroke={props.bar} />
     </Icon>
   );
 }

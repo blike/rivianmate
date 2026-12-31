@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { isLocalAddress } from '@server/services/ask/local-address';
 import type { AskSettingsDto, AskSettingsUpdate } from '../../api/client';
 import {
@@ -152,7 +151,9 @@ function AskForm(props: { settings: AskSettingsDto }) {
   const modelsError =
     models.error?.message ??
     models.data?.error ??
-    (models.data && offered.length === 0 ? 'No models that can look things up were found.' : null);
+    (models.data && offered.length === 0
+      ? 'No models that support tool calling were found.'
+      : null);
   const result = save.isError
     ? { ok: false, text: save.error.message }
     : flip.isError
@@ -160,7 +161,10 @@ function AskForm(props: { settings: AskSettingsDto }) {
       : test.isError
         ? { ok: false, text: test.error.message }
         : test.data
-          ? { ok: test.data.ok, text: test.data.error ?? 'It works: the model can look things up.' }
+          ? {
+              ok: test.data.ok,
+              text: test.data.error ?? 'Connection successful. Tool calling is supported.',
+            }
           : save.isSuccess || flip.isSuccess
             ? { ok: true, text: 'Saved.' }
             : null;
@@ -344,20 +348,16 @@ function AskForm(props: { settings: AskSettingsDto }) {
             </button>
           )}
           {unsaved && <span className="text-sm text-(--text-muted)">Not saved yet.</span>}
+          {/* Beside the buttons; one too long for that goes below them. */}
+          {result && (
+            <p
+              role={result.ok ? 'status' : 'alert'}
+              className={`text-sm ${result.ok ? 'text-(--status-good)' : 'text-(--status-critical)'}`}
+            >
+              {result.text}
+            </p>
+          )}
         </div>
-        {settings.enabled && (
-          <Link to="/ask" className="inline-block text-sm text-(--accent) hover:underline">
-            Open {ASK_NAME}
-          </Link>
-        )}
-        {result && (
-          <p
-            role={result.ok ? 'status' : 'alert'}
-            className={`text-sm ${result.ok ? 'text-(--status-good)' : 'text-(--status-critical)'}`}
-          >
-            {result.text}
-          </p>
-        )}
       </form>
     </SettingsGroup>
   );

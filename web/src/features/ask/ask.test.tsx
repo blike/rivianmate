@@ -16,10 +16,12 @@ import {
 } from '@testing-library/react';
 import { ApiError, type AskSettingsDto, api } from '../../api/client';
 import { AskPanel } from '../settings/AskPanel';
+import { AnswerActions } from './AnswerActions';
 import { AskPage } from './AskPage';
 import { WAITING_LINES, waitingLine } from './Waiting';
 import { ASK_EXAMPLES } from './examples';
 import { type AskTurn, type Conversation, messagesFor, useAskConversation } from './conversation';
+import { followUpsFor } from './followUps';
 import { sourceView } from './sources';
 
 const ON: AskSettingsDto = {
@@ -54,6 +56,7 @@ const page = (settings: AskSettingsDto, over: Partial<Conversation> = {}) =>
         askedAt: 0,
         failed: null,
         send: () => {},
+        stop: () => {},
         clear: () => {},
         ...over,
       }}
@@ -123,7 +126,7 @@ describe('AskPage', () => {
 
   it('offers examples until something is asked, the same ones as the docs', () => {
     const docs = readFileSync(
-      resolve(import.meta.dirname, '../../../../website/docs/configuration/ask-your-data.md'),
+      resolve(import.meta.dirname, '../../../../website/docs/configuration/ai-assistant.md'),
       'utf8',
     );
     const [html, asked] = [page(ON), page(ON, { turns: [turn(1)] })];
@@ -134,14 +137,13 @@ describe('AskPage', () => {
     }
   });
 
-  it('puts the question first, and offers places only when they are included', () => {
+  it('offers places only when they are included', () => {
     const html = page(ON);
-    expect(html.indexOf('<textarea')).toBeLessThan(html.indexOf('Or try one of these'));
     expect(html).toContain('Places and people');
-    expect(html).toContain('Places and names are included');
+    expect(html).toContain('Places and names on');
     const without = page({ ...ON, includePersonal: false });
     expect(without).not.toContain('Places and people');
-    expect(without).toContain('Places and names are left out');
+    expect(without).toContain('Places and names off');
   });
 
   it('keeps the page when only a refresh of the settings failed', async () => {
@@ -174,8 +176,47 @@ describe('AskPage', () => {
     expect(new Set(WAITING_LINES).size).toBe(WAITING_LINES.length);
   });
 
+  it('offers follow-ups to the last answer only, and none while busy', () => {
+    const looked = { ...turn(1), sources: [{ label: 'Drive totals', result: {} }] };
+    expect(page(ON, { turns: [looked] })).toContain('Break that down by month');
+    expect(page(ON, { turns: [looked, turn(2)] })).not.toContain('Break that down');
+    expect(page(ON, { turns: [looked], asking: 'Q' })).not.toContain('Break that down');
+    expect(followUpsFor(looked.sources, ['Break that down by month'])).not.toContain(
+      'Break that down by month',
+    );
+  });
+
+  it('turns the send button into a stop button while answering', () => {
+    expect(page(ON)).toContain('aria-label="Send"');
+    const html = page(ON, { asking: 'Q' });
+    expect(html).toContain('aria-label="Stop"');
+    expect(html).not.toContain('aria-label="Send"');
+  });
+
+  it('opens the figures behind an answer, and closes them again', () => {
+    // jsdom has dialogs, but can't open them.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    vi.stubGlobal('scrollTo', () => {});
+    const sources = [{ label: 'Drive totals', result: { matching: 1234 } }];
+    mount(<AnswerActions answer="A" sources={sources} />);
+    expect(screen.queryByText('1,234')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Data used' }));
+    expect(screen.getByRole('dialog', { name: 'Data used' })).toBeTruthy();
+    expect(screen.getByText('1,234')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('1,234')).toBeNull();
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
   it('says where questions go', () => {
     const html = page(ON);
+    expect(html).toContain('/settings?section=ask');
     expect(html).toContain('nas:8000');
     expect(html).toContain('test-model');
   });
@@ -217,7 +258,12 @@ describe('useAskConversation', () => {
     const cloud = { baseUrl: 'https://cloud/v1', includePersonal: false };
     hook.rerender({ v: 'v1', settings: cloud });
     act(() => hook.result.current.send('Q2'));
-    expect(ask).toHaveBeenLastCalledWith('v1', [{ role: 'user', content: 'Q2' }], cloud);
+    expect(ask).toHaveBeenLastCalledWith(
+      'v1',
+      [{ role: 'user', content: 'Q2' }],
+      cloud,
+      expect.any(AbortSignal),
+    );
   });
 
   it('never sends a conversation with places in it once they are left out', async () => {
@@ -228,7 +274,12 @@ describe('useAskConversation', () => {
     const without = { ...LOCAL, includePersonal: false };
     hook.rerender({ v: 'v1', settings: without });
     await act(async () => hook.result.current.send('Q2'));
-    expect(ask).toHaveBeenLastCalledWith('v1', [{ role: 'user', content: 'Q2' }], without);
+    expect(ask).toHaveBeenLastCalledWith(
+      'v1',
+      [{ role: 'user', content: 'Q2' }],
+      without,
+      expect.any(AbortSignal),
+    );
   });
 
   it('moves to the new settings when they were changed elsewhere, saying so', async () => {
@@ -244,6 +295,22 @@ describe('useAskConversation', () => {
     expect(hook.result.current).toMatchObject({
       turns: [],
       failed: { question: 'Q2', error: 'Settings have changed' },
+    });
+  });
+
+  it('stops a question, and keeps it to try again', async () => {
+    vi.spyOn(api, 'ask').mockImplementation((_vehicle, _messages, _settings, signal) => {
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      );
+    });
+    const hook = start({ v: 'v1', settings: LOCAL });
+    act(() => hook.result.current.send('Q1'));
+    await act(async () => hook.result.current.stop());
+    expect(hook.result.current).toMatchObject({
+      turns: [],
+      asking: null,
+      failed: { question: 'Q1', stopped: true },
     });
   });
 
@@ -342,6 +409,19 @@ describe('AskPanel', () => {
     fireEvent.click(places());
     expect(places().getAttribute('aria-checked')).toBe('true');
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it('says how a test went beside the buttons', async () => {
+    open(ON);
+    const test = vi.spyOn(api, 'testAsk').mockResolvedValue({ ok: true, error: null });
+    const button = screen.getByRole('button', { name: 'Test' });
+    fireEvent.click(button);
+    const good = await screen.findByText('Connection successful. Tool calling is supported.');
+    expect(good.parentElement).toBe(button.parentElement);
+    expect(good.getAttribute('role')).toBe('status');
+    test.mockResolvedValue({ ok: false, error: 'Couldn’t reach it' });
+    fireEvent.click(button);
+    expect((await screen.findByText('Couldn’t reach it')).getAttribute('role')).toBe('alert');
   });
 
   it('warns about sending a key over an address that is not encrypted', () => {

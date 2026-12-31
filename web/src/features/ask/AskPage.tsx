@@ -1,26 +1,33 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAskSettings } from '../../api/hooks';
 import { PageHeader } from '../../components/PageHeader';
-import { AskSources } from './AskSources';
+import { Composer } from './Composer';
 import type { AskConversation } from './conversation';
+import { Answer, Exchange } from './Exchange';
 import { Waiting } from './Waiting';
 import { ASK_EXAMPLES } from './examples';
+import { followUpsFor } from './followUps';
 import { ASK_NAME } from './name';
+import { useFollow } from './useFollow';
 
 const settingsLink = '/settings?section=ask';
 
 /** Questions about the vehicle's data, and their answers. */
 export function AskPage(props: { conversation: AskConversation }) {
   const { data: settings, isPending, isError } = useAskSettings();
-  const { turns, asking, askedAt, failed, send, clear } = props.conversation;
+  const { turns, asking, askedAt, failed, send, stop, clear } = props.conversation;
   const [draft, setDraft] = useState('');
-  const end = useRef<HTMLDivElement>(null);
+  const latest = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
+  const { start, follow } = useFollow(latest);
+
+  // A new question starts at the foot, and rises as its answer comes in.
   useEffect(() => {
-    if (turns.length > 0 || asking) end.current?.scrollIntoView({ block: 'nearest' });
-  }, [turns.length, asking]);
+    if (asking) start();
+  }, [asking, start]);
+  useEffect(() => follow(), [turns.length, follow]);
 
   if (isPending) return <PageHeader title={ASK_NAME} />;
   if (isError && !settings) {
@@ -57,118 +64,122 @@ export function AskPage(props: { conversation: AskConversation }) {
     // The example or button just used goes away; typing can carry on.
     box.current?.focus();
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter also picks a word while composing Japanese or Chinese.
-    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    submit(draft);
-  };
 
-  /** Nothing asked yet: the question comes first, then ideas for one. */
+  /** Nothing asked yet: ideas for a question fill the page. */
   const fresh = turns.length === 0 && !asking && !failed;
+  const lastTurn = turns.length - 1;
+  const followUps =
+    asking || failed || lastTurn < 0
+      ? []
+      : followUpsFor(
+          turns[lastTurn]!.sources,
+          turns.map((t) => t.question),
+        );
 
   return (
-    <div className="max-w-3xl">
-      <PageHeader
-        title={ASK_NAME}
-        action={
-          (turns.length > 0 || failed) && (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={asking != null}
-              onClick={clear}
-            >
-              New conversation
-            </button>
-          )
-        }
-      />
-
-      {fresh && (
-        <p className="text-sm text-(--text-secondary)">
-          Ask anything about your vehicle’s data, with any dates you like, and follow up on the
-          answers.
-        </p>
-      )}
-
-      <div aria-live="polite" className="space-y-6">
-        {turns.map((turn, i) => (
-          <article key={i}>
-            <Question text={turn.question} />
-            <div className="card p-5">
-              {/* Shown as plain text, so nothing a model writes can load or link anywhere. */}
-              <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                {turn.answer}
-              </p>
-              <AskSources sources={turn.sources} />
-            </div>
-          </article>
-        ))}
-        {asking && (
-          <article>
-            <Question text={asking} />
-            <Waiting since={askedAt} />
-          </article>
-        )}
+    <div data-fill-page className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+      {/* Takes in the page's own top padding, so it doesn't move at all as the page scrolls. */}
+      <div className="sticky top-0 z-10 mb-6 border-b border-(--hairline) bg-(--surface-0) py-3 lg:-mt-8 lg:pt-8 [&>header]:mb-0">
+        <PageHeader
+          title={ASK_NAME}
+          action={
+            (turns.length > 0 || failed) && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={asking != null}
+                onClick={clear}
+              >
+                New conversation
+              </button>
+            )
+          }
+        />
       </div>
 
-      {failed && (
-        <article className="mt-6">
-          <Question text={failed.question} />
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className="text-sm text-(--status-critical)">
-              {failed.error}
-            </p>
-            <button type="button" className="btn-secondary" onClick={() => submit(failed.question)}>
-              Try again
-            </button>
-          </div>
-        </article>
-      )}
-
-      <form
-        className={fresh ? 'card mt-4 p-4 sm:p-5' : 'mt-6'}
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(draft);
-        }}
-      >
-        <div className="flex items-end gap-2">
-          <textarea
-            ref={box}
-            aria-label="Your question"
-            rows={fresh ? 3 : 2}
-            maxLength={2000}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={fresh ? 'What would you like to know?' : 'Ask a follow-up question'}
-            className="min-w-0 flex-1 resize-y rounded-lg border border-(--border) bg-(--surface-0) px-3 py-2.5 text-base text-(--text-primary) outline-none placeholder:text-(--text-muted) focus:border-(--text-muted) sm:text-sm"
-          />
-          <button type="submit" className="btn-primary" disabled={!draft.trim() || asking != null}>
-            Ask
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-(--text-muted)">
-          Answers come from {settings.model} and can be wrong; check “Data used”. This conversation
-          and those figures are sent to {hostOf(settings.baseUrl)}. Conversations aren’t saved.{' '}
-          {settings.includePersonal
-            ? 'Places and names are included.'
-            : 'Places and names are left out.'}{' '}
-          <Link to={settingsLink} className="text-(--accent) hover:underline">
-            Change
-          </Link>
-        </p>
-      </form>
-      <div ref={end} />
-
       {fresh && (
-        <div className="mt-8">
-          <h2 className="text-sm font-medium">Or try one of these</h2>
+        <div className="my-auto pb-8">
+          <h2 className="text-center text-xl font-semibold">What would you like to know?</h2>
+          <p className="mt-2 text-center text-sm text-(--text-secondary)">
+            Ask anything about your vehicle’s data, with any dates you like, and follow up on the
+            answers.
+          </p>
           <Examples personal={settings.includePersonal} onChoose={submit} />
         </div>
       )}
+
+      {/* One list, so a question stays in place as its answer comes in. */}
+      <div aria-live="polite" className={fresh ? undefined : 'space-y-10 pb-8'}>
+        {turns.map((turn, i) => (
+          <Exchange
+            key={i}
+            ref={i === lastTurn && !asking && !failed ? latest : undefined}
+            question={turn.question}
+          >
+            <Answer turn={turn} />
+          </Exchange>
+        ))}
+        {asking && (
+          <Exchange key={turns.length} ref={latest} question={asking}>
+            <Waiting since={askedAt} />
+          </Exchange>
+        )}
+        {failed && (
+          <Exchange key={turns.length} ref={latest} question={failed.question}>
+            <div className="flex flex-wrap items-center gap-3">
+              <p
+                role="alert"
+                className={`text-sm ${failed.stopped ? 'text-(--text-muted)' : 'text-(--status-critical)'}`}
+              >
+                {failed.error}
+              </p>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => submit(failed.question)}
+              >
+                Try again
+              </button>
+            </div>
+          </Exchange>
+        )}
+      </div>
+
+      {followUps.length > 0 && (
+        <ul aria-label="Follow-up questions" className="flex flex-wrap gap-2 pb-6 pl-11">
+          {followUps.map((question) => (
+            <li key={question}>
+              <button
+                type="button"
+                className="cursor-pointer rounded-2xl border border-(--border) px-3 py-1.5 text-left text-sm text-(--text-secondary) transition-colors hover:border-(--text-muted) hover:text-(--text-primary)"
+                onClick={() => submit(question)}
+              >
+                {question}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Composer
+        ref={box}
+        value={draft}
+        onChange={setDraft}
+        onSubmit={() => submit(draft)}
+        onStop={() => {
+          stop();
+          // The button pressed goes away.
+          box.current?.focus();
+        }}
+        busy={asking != null}
+        placeholder={fresh ? 'Ask about your vehicle' : 'Ask a follow-up question'}
+      >
+        Using {settings.model} on {hostOf(settings.baseUrl)} · Places and names{' '}
+        {settings.includePersonal ? 'on' : 'off'} ·{' '}
+        <Link to={settingsLink} className="text-(--accent) hover:underline">
+          Settings
+        </Link>
+      </Composer>
     </div>
   );
 }
@@ -177,7 +188,7 @@ export function AskPage(props: { conversation: AskConversation }) {
 function Examples(props: { personal: boolean; onChoose?: (question: string) => void }) {
   const { onChoose } = props;
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <div className="mt-6 grid gap-3 sm:grid-cols-2">
       {ASK_EXAMPLES.filter((e) => props.personal || !e.personal).map(({ topic, questions }) => (
         <section key={topic} className="card p-4">
           <h3 className="mb-2 text-sm font-medium">{topic}</h3>
@@ -201,12 +212,6 @@ function Examples(props: { personal: boolean; onChoose?: (question: string) => v
         </section>
       ))}
     </div>
-  );
-}
-
-function Question(props: { text: string }) {
-  return (
-    <h2 className="mb-2 text-sm font-medium wrap-anywhere whitespace-pre-wrap">{props.text}</h2>
   );
 }
 

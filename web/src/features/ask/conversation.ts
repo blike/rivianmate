@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ApiError,
   type AskMessage,
@@ -22,7 +22,11 @@ export interface Conversation {
   /** When it was asked (ms). */
   askedAt: number;
   /** The last question, if it couldn't be answered. */
-  failed: { question: string; error: string } | null;
+  failed: {
+    question: string;
+    error: string;
+    stopped?: boolean;
+  } | null;
 }
 
 const EMPTY: Conversation = { turns: [], asking: null, askedAt: 0, failed: null };
@@ -45,6 +49,8 @@ export function messagesFor(turns: readonly AskTurn[], question: string): AskMes
 
 export interface AskConversation extends Conversation {
   send: (question: string) => void;
+  /** Gives up on the question being answered; it can be tried again. */
+  stop: () => void;
   clear: () => void;
 }
 
@@ -66,6 +72,7 @@ export function useAskConversation(
 ): AskConversation {
   const queryClient = useQueryClient();
   const [all, setAll] = useState<Readonly<Record<string, Conversation>>>({});
+  const running = useRef(new Map<string, AbortController>());
   const key = keyOf(vehicleId, settings);
   const current = all[key] ?? EMPTY;
   const update = (change: (c: Conversation) => Conversation, of = key) =>
@@ -95,17 +102,28 @@ export function useAskConversation(
       if (!vehicleId || !settings || current.asking != null) return;
       update((c) => ({ ...c, asking: question, askedAt: Date.now(), failed: null }));
       const { baseUrl, includePersonal } = settings;
-      api.ask(vehicleId, messagesFor(current.turns, question), { baseUrl, includePersonal }).then(
-        ({ answer, sources }) =>
-          update((c) => ({
-            ...c,
-            turns: [...c.turns, { question, answer, sources }],
-            asking: null,
-            failed: null,
-          })),
-        (err: unknown) => fail(question, err),
-      );
+      const controller = new AbortController();
+      running.current.set(key, controller);
+      const { signal } = controller;
+      api
+        .ask(vehicleId, messagesFor(current.turns, question), { baseUrl, includePersonal }, signal)
+        .then(
+          ({ answer, sources }) => {
+            update((c) => ({
+              ...c,
+              turns: [...c.turns, { question, answer, sources }],
+              asking: null,
+              failed: null,
+            }));
+          },
+          (err: unknown) => {
+            if (!signal.aborted) return fail(question, err);
+            const failed = { question, error: 'Stopped.', stopped: true };
+            update((c) => ({ ...c, asking: null, failed }));
+          },
+        );
     },
+    stop: () => running.current.get(key)?.abort(),
     clear: () => update(() => EMPTY),
   };
 }

@@ -1,24 +1,14 @@
 import type { AskSourceDto } from '../../api/client';
 import { sourceView } from './sources';
 
-/** What an answer was based on, folded away until it's wanted. */
+/** What an answer was based on: everything the model was given. */
 export function AskSources(props: { sources: readonly AskSourceDto[] }) {
-  if (props.sources.length === 0) {
-    return (
-      <p className="mt-3 text-xs text-(--text-muted)">Answered without looking up any data.</p>
-    );
-  }
   return (
-    <details className="mt-3 text-xs text-(--text-secondary)">
-      <summary className="cursor-pointer text-(--text-muted) hover:text-(--text-primary)">
-        Data used: {[...new Set(props.sources.map((s) => s.label))].join(', ')}
-      </summary>
-      <div className="mt-3 space-y-5">
-        {props.sources.map((source, i) => (
-          <Source key={i} source={source} />
-        ))}
-      </div>
-    </details>
+    <div className="space-y-6 text-xs text-(--text-secondary)">
+      {props.sources.map((source, i) => (
+        <Source key={i} source={source} />
+      ))}
+    </div>
   );
 }
 
@@ -26,7 +16,7 @@ function Source(props: { source: AskSourceDto }) {
   const view = sourceView(props.source);
   return (
     <section aria-label={view.title}>
-      <h4 className="font-medium text-(--text-primary)">{view.title}</h4>
+      <h3 className="font-medium text-(--text-primary)">{view.title}</h3>
       {view.units && <p className="mt-0.5 text-(--text-muted)">{view.units}</p>}
       {view.figures.length > 0 && (
         <dl className="mt-2 grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1">

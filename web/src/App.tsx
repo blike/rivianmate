@@ -14,7 +14,7 @@ import { MobileBar, NAV, Sidebar } from './components/AppNav';
 import { PageHeader } from './components/PageHeader';
 import { AskPage } from './features/ask/AskPage';
 import { useAskConversation } from './features/ask/conversation';
-import { ASK_MENU_NAME } from './features/ask/name';
+import { ASK_NAME } from './features/ask/name';
 import { ChargingPage } from './features/charging/ChargingPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
@@ -34,7 +34,7 @@ import { loadVehicleId, saveVehicleId, shownVehicleId } from './lib/vehicleChoic
 /** On its way: the order is home. Delivered, Overview's Vehicle section links to it. */
 const DELIVERY_NAV = { to: '/', label: 'Delivery', icon: <DeliveryIcon /> };
 
-const ASK_NAV = { to: '/ask', label: ASK_MENU_NAME, icon: <AskIcon /> };
+const ASK_NAV = { to: '/ask', label: ASK_NAME, icon: <AskIcon /> };
 
 export default function App() {
   const { data: status, isLoading, refetch } = useStatus();
@@ -115,9 +115,10 @@ function Shell() {
   return (
     <div className="min-h-full lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <Sidebar {...nav} />
-      <div className="flex min-h-full min-w-0 flex-col">
+      {/* A page marked data-fill-page is as tall as the screen, to keep its foot at the bottom. */}
+      <div className="flex min-h-full min-w-0 flex-col has-data-fill-page:min-h-dvh">
         <MobileBar {...nav} />
-        <main className="w-full max-w-360 flex-1 px-4 pb-12 sm:px-6 lg:px-10 lg:pt-8 xl:px-12">
+        <main className="w-full max-w-360 flex-1 px-4 pb-12 has-data-fill-page:flex has-data-fill-page:flex-col has-data-fill-page:pb-0 sm:px-6 lg:px-10 lg:pt-8 xl:px-12">
           {vehiclesPending || unitsPending ? null : (
             <Routes>
               {/* Settings needs no vehicle, so a broken connection can always be fixed. */}

@@ -1,4 +1,4 @@
-/** Questions the lookups can answer, by topic; also in the docs (ask-your-data.md). */
+/** Questions the lookups can answer, by topic; also in the docs (ai-assistant.md). */
 export const ASK_EXAMPLES: readonly {
   topic: string;
   questions: readonly string[];
