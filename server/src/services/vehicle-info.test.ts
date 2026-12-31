@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../db/client.js';
 import type { RivianApi } from '../rivian/client.js';
-import { RivianUnauthenticatedError, type UserVehicle } from '../rivian/types.js';
+import {
+  RivianRateLimitError,
+  RivianUnauthenticatedError,
+  type UserVehicle,
+} from '../rivian/types.js';
 import { LiveBus } from './live-bus.js';
 import type { TokenStore } from './token-store.js';
 import {
@@ -132,17 +136,17 @@ describe('VehicleMonitor.refreshVehicleInfo', () => {
       vehicles: [userVehicle('v1', name), userVehicle('v2', 'Green')],
     }));
 
-    await monitor.refreshVehicleInfo();
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 0 });
     expect(updates).toEqual([]);
     expect(monitor.getVehicles().map((v) => v.name)).toEqual(['Old', 'Green']);
 
     name = 'New';
-    await monitor.refreshVehicleInfo();
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 1 });
     expect(updates).toEqual([{ id: 'v1', name: 'New' }]);
     expect(monitor.getVehicles().map((v) => v.name)).toEqual(['New', 'Green']);
 
-    // Another poll with the same name writes nothing.
-    await monitor.refreshVehicleInfo();
+    // Another refresh with the same name writes nothing.
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 0 });
     expect(updates).toHaveLength(1);
   });
 
@@ -151,24 +155,22 @@ describe('VehicleMonitor.refreshVehicleInfo', () => {
       vehicles: [userVehicle('v1', null, 'R2')],
     }));
 
-    await monitor.refreshVehicleInfo();
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 1 });
     expect(updates).toEqual([{ id: 'v1', name: null }]);
     expect(monitor.getVehicles()[0]!.name).toBe('R2');
   });
 
-  it('does nothing once stopped or superseded', async () => {
+  it('does nothing once stopped', async () => {
     let calls = 0;
     const { monitor, updates } = primedMonitor({ v1: 'Old' }, async () => {
       calls += 1;
       return { vehicles: [userVehicle('v1', 'New')] };
     });
     await monitor.stop();
-    await monitor.refreshVehicleInfo();
-    expect(calls).toBe(0);
-    expect(updates).toEqual([]);
-
-    Object.assign(monitor, { running: true, generation: 2 });
-    await monitor.refreshVehicleInfo(1);
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({
+      ok: false,
+      error: 'not_connected',
+    });
     expect(calls).toBe(0);
     expect(updates).toEqual([]);
   });
@@ -186,7 +188,7 @@ describe('VehicleMonitor.refreshVehicleInfo', () => {
     const inflight = monitor.refreshVehicleInfo(1);
     Object.assign(monitor, { generation: 2 });
     release();
-    await inflight;
+    await expect(inflight).resolves.toEqual({ ok: false, error: 'not_connected' });
     expect(updates).toEqual([]);
     expect(monitor.getVehicles()[0]!.name).toBe('Old');
   });
@@ -196,7 +198,32 @@ describe('VehicleMonitor.refreshVehicleInfo', () => {
       throw new RivianUnauthenticatedError('unauthorized');
     });
 
-    await result.monitor.refreshVehicleInfo();
+    await expect(result.monitor.refreshVehicleInfo()).resolves.toEqual({
+      ok: false,
+      error: 'unauthorized',
+    });
     expect(result.refreshedSessions).toBe(1);
+  });
+
+  it('reports Rivian rate limits and other failures without changing names', async () => {
+    const limited = primedMonitor({ v1: 'Old' }, async () => {
+      throw new RivianRateLimitError('slow down');
+    });
+    await expect(limited.monitor.refreshVehicleInfo()).resolves.toEqual({
+      ok: false,
+      error: 'rate_limited',
+    });
+    expect(limited.updates).toEqual([]);
+    expect(limited.monitor.getVehicles()[0]!.name).toBe('Old');
+
+    const failed = primedMonitor({ v1: 'Old' }, async () => {
+      throw new Error('network down');
+    });
+    await expect(failed.monitor.refreshVehicleInfo()).resolves.toEqual({
+      ok: false,
+      error: 'failed',
+    });
+    expect(failed.updates).toEqual([]);
+    expect(failed.monitor.getVehicles()[0]!.name).toBe('Old');
   });
 });

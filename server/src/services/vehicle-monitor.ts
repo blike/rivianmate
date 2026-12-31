@@ -26,6 +26,7 @@ import type {
 import {
   ChargingSchedule,
   DepartureSchedule,
+  RivianRateLimitError,
   RivianTokens,
   RivianUnauthenticatedError,
   TimeStampedValue,
@@ -67,8 +68,6 @@ const AUTH_FAILURE_THRESHOLD = 3;
 const ASLEEP_POWER_STATES = new Set(['sleep', 'standby']);
 /** Charging schedules rarely change; a few checks a day is plenty. */
 const SCHEDULE_REFRESH_MS = 6 * 3600_000;
-/** Vehicle names live in getUserInfo, not the state stream; re-read them slowly. */
-const VEHICLE_INFO_REFRESH_MS = 6 * 3600_000;
 /**
  * Rivian pushes departure schedules on subscribe only when there are some,
  * so a connected socket that stays silent this long means none are set.
@@ -151,6 +150,11 @@ export function changedVehicleNames(
   });
 }
 
+/** Outcome of asking Rivian for the account's current vehicle names. */
+export type VehicleNameRefreshResult =
+  | { ok: true; updated: number }
+  | { ok: false; error: 'not_connected' | 'unauthorized' | 'rate_limited' | 'failed' };
+
 /**
  * Owns the Rivian connection lifecycle: discovers vehicles, keeps a merged
  * full-state cache fed by the subscription, and fans out to persistence,
@@ -179,7 +183,6 @@ export class VehicleMonitor {
   /** Whether each vehicle's track is currently coming from legacy's own fixes. */
   private legacyTracked = new Map<string, boolean>();
   private scheduleTimer?: NodeJS.Timeout;
-  private vehicleInfoTimer?: NodeJS.Timeout;
   /** Re-queries schedules when Parallax's next charging window changes. */
   private readonly scheduleRefresh = new ChargingScheduleRefresh(async (vehicleId) => {
     const schedules = await this.fetchChargingSchedules(vehicleId);
@@ -548,10 +551,6 @@ export class VehicleMonitor {
       () => void this.refreshChargingSchedules(),
       SCHEDULE_REFRESH_MS,
     );
-    this.vehicleInfoTimer = setInterval(
-      () => void this.refreshVehicleInfo(generation),
-      VEHICLE_INFO_REFRESH_MS,
-    );
     this.log.info(`monitoring ${this.vehicles.length} vehicle(s)`);
   }
 
@@ -567,8 +566,6 @@ export class VehicleMonitor {
     this.chargeHistory = undefined;
     if (this.scheduleTimer) clearInterval(this.scheduleTimer);
     this.scheduleTimer = undefined;
-    if (this.vehicleInfoTimer) clearInterval(this.vehicleInfoTimer);
-    this.vehicleInfoTimer = undefined;
     this.scheduleRefresh.stop();
     this.driveDetector.stop();
     this.drivers.stop();
@@ -798,32 +795,41 @@ export class VehicleMonitor {
   /**
    * Rivian serves a vehicle's name from getUserInfo, which otherwise is only
    * read at startup; a rename in Rivian's app never reaches the state stream.
-   * Re-read the account slowly, updating the cache and only the rows whose
-   * display name actually changed.
+   * On request, re-read the account, updating the cache and only the rows
+   * whose display name actually changed.
    */
-  async refreshVehicleInfo(generation?: number): Promise<void> {
+  async refreshVehicleInfo(): Promise<VehicleNameRefreshResult> {
     const api = this.connection?.api;
-    const stale = () =>
-      !this.running || (generation !== undefined && generation !== this.generation);
-    if (!api || stale()) return;
+    const generation = this.generation;
+    const stale = () => !this.running || generation !== this.generation;
+    if (!api || stale()) return { ok: false, error: 'not_connected' };
     try {
       const info = await api.getUserInfo();
-      if (stale()) return;
+      if (stale()) return { ok: false, error: 'not_connected' };
+      const changed = changedVehicleNames(this.vehicles, info.vehicles);
       const byId = new Map(this.vehicles.map((v, index) => [v.id, index]));
-      for (const change of changedVehicleNames(this.vehicles, info.vehicles)) {
+      for (const change of changed) {
+        if (stale()) return { ok: false, error: 'not_connected' };
         await this.db
           .update(vehiclesTable)
           .set({ name: change.storedName })
           .where(eq(vehiclesTable.id, change.id));
+        // A newer start may have replaced the vehicle list while the row saved.
+        if (stale()) return { ok: false, error: 'not_connected' };
         const index = byId.get(change.id)!;
         this.vehicles[index] = { ...this.vehicles[index]!, name: change.name };
       }
+      return { ok: true, updated: changed.length };
     } catch (err) {
       if (err instanceof RivianUnauthenticatedError) {
         await this.handleAuthFailure();
-      } else {
-        this.log.warn({ err }, 'vehicle info refresh failed');
+        return { ok: false, error: 'unauthorized' };
       }
+      this.log.warn({ err }, 'vehicle info refresh failed');
+      return {
+        ok: false,
+        error: err instanceof RivianRateLimitError ? 'rate_limited' : 'failed',
+      };
     }
   }
 

@@ -204,12 +204,12 @@ describe.skipIf(!url)('navigation fixes through the monitor', () => {
       },
     });
 
-    await monitor.refreshVehicleInfo();
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 0 });
     expect((await handle.db.select().from(vehicles))[0]!.name).toBe('Old');
     expect(monitor.getVehicles()[0]!.name).toBe('Old');
 
     name = 'New';
-    await monitor.refreshVehicleInfo();
+    await expect(monitor.refreshVehicleInfo()).resolves.toEqual({ ok: true, updated: 1 });
     expect((await handle.db.select().from(vehicles))[0]!.name).toBe('New');
     expect(monitor.getVehicles()[0]!.name).toBe('New');
     expect((await handle.db.select().from(drives)).map((d) => d.id)).toEqual([drive!.id]);

@@ -134,6 +134,12 @@ export interface VehicleDto {
   source: 'rivian' | 'teslamate';
 }
 
+/** What refreshing vehicle names from Rivian changed. */
+export interface VehicleRefreshDto {
+  /** How many vehicles' names changed; up-to-date names aren't written again. */
+  updated: number;
+}
+
 export type SummaryUnitsMode = 'user' | 'imperial' | 'metric';
 
 /** The dashboard's activity: driving, charging, plugged, parked or asleep. */

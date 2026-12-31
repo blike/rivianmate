@@ -187,6 +187,7 @@ describe('API authentication and authorization', () => {
       { method: 'POST', url: '/api/rivian/connect' },
       { method: 'POST', url: '/api/rivian/otp' },
       { method: 'POST', url: '/api/rivian/disconnect' },
+      { method: 'POST', url: '/api/vehicles/refresh' },
       { method: 'PUT', url: '/api/settings/teslamate' },
       { method: 'DELETE', url: '/api/settings/teslamate' },
     ];

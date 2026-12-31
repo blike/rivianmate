@@ -2,12 +2,15 @@ import { useState } from 'react';
 import {
   useChargingSettings,
   useLookupSettings,
+  useRefreshVehicleNames,
   useSetChargingSettings,
   useSetLookupSettings,
   useSetUnits,
+  useStatus,
   useUnits,
   useVehicles,
 } from '../../api/hooks';
+import { ApiError } from '../../api/client';
 import { Skeleton } from '../../components/LoadingState';
 import { Select } from '../../components/Select';
 import { SettingRow, SettingsGroup, Switch } from './SettingsControls';
@@ -21,6 +24,9 @@ export function GeneralSection(props: {
   parallaxModes: Record<string, 'classic' | 'parallax'> | undefined;
 }) {
   const { data: vehicles, isPending } = useVehicles();
+  const { data: status } = useStatus();
+  const refreshNames = useRefreshVehicleNames();
+  const [refreshMessage, setRefreshMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const u = useUnits();
   const { units } = u;
   const setUnits = useSetUnits();
@@ -28,6 +34,30 @@ export function GeneralSection(props: {
   const setCharging = useSetChargingSettings();
   const { data: lookups } = useLookupSettings();
   const setLookups = useSetLookupSettings();
+  const hasRivian = vehicles?.some((v) => v.source === 'rivian') ?? false;
+  const rivianConnected = status?.rivianConnected ?? false;
+
+  const refreshVehicleNames = () => {
+    setRefreshMessage(null);
+    refreshNames.mutate(undefined, {
+      onSuccess: ({ updated }) => {
+        setRefreshMessage({
+          ok: true,
+          text:
+            updated === 0
+              ? 'Vehicle names are up to date'
+              : `Updated ${updated} vehicle name${updated === 1 ? '' : 's'}`,
+        });
+      },
+      onError: (err) => {
+        setRefreshMessage({
+          ok: false,
+          text:
+            err instanceof ApiError ? err.message : 'Couldn’t refresh vehicle names. Try again.',
+        });
+      },
+    });
+  };
 
   return (
     <>
@@ -40,28 +70,60 @@ export function GeneralSection(props: {
         ) : !vehicles?.length ? (
           <SettingRow label="No vehicles yet" description="Vehicles appear here once connected." />
         ) : (
-          vehicles.map((v) => {
-            const mode = props.parallaxModes?.[v.id];
-            return (
+          <>
+            {vehicles.map((v) => {
+              const mode = props.parallaxModes?.[v.id];
+              return (
+                <SettingRow
+                  key={v.id}
+                  label={v.name ?? v.model ?? 'Vehicle'}
+                  description={[
+                    v.modelYear,
+                    v.model,
+                    v.source === 'teslamate' && 'From TeslaMate',
+                    mode && (mode === 'parallax' ? 'Parallax data' : 'Classic data'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                >
+                  <span className="select-all text-xs tracking-wide text-(--text-secondary)">
+                    {v.vin}
+                  </span>
+                  <CopyButton text={v.vin} label="Copy VIN" />
+                </SettingRow>
+              );
+            })}
+            {hasRivian && (
               <SettingRow
-                key={v.id}
-                label={v.name ?? v.model ?? 'Vehicle'}
-                description={[
-                  v.modelYear,
-                  v.model,
-                  v.source === 'teslamate' && 'From TeslaMate',
-                  mode && (mode === 'parallax' ? 'Parallax data' : 'Classic data'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                label="Vehicle names"
+                description={
+                  rivianConnected
+                    ? 'Names come from your Rivian account. Refresh after renaming a vehicle in the Rivian app.'
+                    : 'Connect your Rivian account to refresh vehicle names.'
+                }
               >
-                <span className="select-all text-xs tracking-wide text-(--text-secondary)">
-                  {v.vin}
-                </span>
-                <CopyButton text={v.vin} label="Copy VIN" />
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={refreshNames.isPending || !rivianConnected}
+                  onClick={refreshVehicleNames}
+                >
+                  {refreshNames.isPending ? 'Refreshing…' : 'Refresh names'}
+                </button>
+                {refreshMessage && (
+                  <p
+                    role={refreshMessage.ok ? 'status' : 'alert'}
+                    className="text-xs"
+                    style={{
+                      color: refreshMessage.ok ? 'var(--status-good)' : 'var(--status-critical)',
+                    }}
+                  >
+                    {refreshMessage.text}
+                  </p>
+                )}
               </SettingRow>
-            );
-          })
+            )}
+          </>
         )}
       </SettingsGroup>
 
