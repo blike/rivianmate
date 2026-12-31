@@ -1,6 +1,12 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { AskAnswerDto, AskModelsResult, AskSettingsDto, AskTestResult } from '../api-types.js';
+import type {
+  AskAnswerDto,
+  AskModelsResult,
+  AskSettingsDto,
+  AskStreamEvent,
+  AskTestResult,
+} from '../api-types.js';
 import type { AppContext } from '../context.js';
 import { AskError, ask, listModels, testEndpoint } from '../services/ask/chat.js';
 import {
@@ -50,6 +56,36 @@ function abortWithRequest(reply: FastifyReply): AbortSignal {
     if (!reply.raw.writableFinished) controller.abort();
   });
   return controller.signal;
+}
+
+const STREAM_TYPE = 'application/x-ndjson';
+
+/**
+ * Tells of the work on an answer as it happens. Nothing goes out before there's something
+ * to say, so a question that fails at once still gets a plain error.
+ */
+function answerStream(reply: FastifyReply) {
+  let started = false;
+  return {
+    get started() {
+      return started;
+    },
+    send(event: AskStreamEvent) {
+      if (reply.raw.destroyed) return;
+      if (!started) {
+        started = true;
+        reply.hijack();
+        reply.raw.writeHead(200, {
+          'Content-Type': STREAM_TYPE,
+          'Cache-Control': 'no-cache',
+          // Asks a proxy in front not to hold it back.
+          'X-Accel-Buffering': 'no',
+        });
+      }
+      reply.raw.write(`${JSON.stringify(event)}\n`);
+    },
+    end: () => reply.raw.end(),
+  };
 }
 
 /** Questions about the vehicle's data, answered by the model the user chose. */
@@ -118,6 +154,7 @@ export async function askRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     }
     answering++;
     const signal = abortWithRequest(reply);
+    const stream = request.headers.accept?.includes(STREAM_TYPE) ? answerStream(reply) : null;
     try {
       const answer: AskAnswerDto = await ask(
         {
@@ -130,10 +167,23 @@ export async function askRoutes(app: FastifyInstance, ctx: AppContext): Promise<
         },
         endpoint,
         messages,
-        { signal, log: ctx.log },
+        { signal, log: ctx.log, onEvent: stream?.send },
       );
-      return answer;
+      if (!stream) return answer;
+      stream.send({ type: 'done', answer });
+      stream.end();
+      return reply;
     } catch (err) {
+      if (stream?.started) {
+        // Too late for a status; the stream says what went wrong instead.
+        if (!signal.aborted) {
+          if (!(err instanceof AskError)) ctx.log.error({ err }, 'answering a question failed');
+          const error = err instanceof AskError ? err.message : 'Something went wrong';
+          stream.send({ type: 'error', error });
+        }
+        stream.end();
+        return reply;
+      }
       if (err instanceof AskError) return reply.code(502).send({ error: err.message });
       // Nobody is waiting for the answer any more.
       if (signal.aborted) return reply.code(499).send();

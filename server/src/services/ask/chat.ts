@@ -1,6 +1,13 @@
 import { z } from 'zod';
-import type { AskAnswerDto, AskMessage, AskSourceDto } from '../../api-types.js';
+import type {
+  AskAnswerDto,
+  AskMessage,
+  AskSourceDto,
+  AskStepDto,
+  AskStreamEvent,
+} from '../../api-types.js';
 import type { Logger } from '../../logger.js';
+import { ReplyStream, ReplyStreamError, type ReplySoFar } from './reply-stream.js';
 import type { AskEndpoint, AskServer } from './settings.js';
 import { AskToolError, localCalendar } from './summaries.js';
 import { type ToolContext, dataCoverage, runTool, toolDefinitions, toolLabel } from './tools.js';
@@ -17,7 +24,15 @@ const MAX_ROUNDS = 8;
 const MAX_CALLS_PER_ROUND = 8;
 
 /** The model or its server couldn't answer; worded for the user. */
-export class AskError extends Error {}
+export class AskError extends Error {
+  constructor(
+    message: string,
+    /** The status the model's server answered with, if that's what went wrong. */
+    public readonly status?: number,
+  ) {
+    super(message);
+  }
+}
 
 // Loose, as some services attach fields of their own that they need back.
 const toolCallSchema = z.looseObject({
@@ -50,7 +65,7 @@ type Reply = z.infer<typeof replySchema>['choices'][number]['message'];
 
 /**
  * Thinking goes back with the calls it led to: some services refuse the next
- * request without it. It's never shown or kept.
+ * request without it.
  */
 function thinkingOf(reply: Reply): Record<string, unknown> {
   const { reasoning_content, reasoning, reasoning_details } = reply;
@@ -59,6 +74,19 @@ function thinkingOf(reply: Reply): Record<string, unknown> {
       ([, value]) => value != null,
     ),
   );
+}
+
+/** The most thinking to show at a time; a model can go on for a long time. */
+const MAX_THINKING = 20_000;
+
+/** The same thinking as text to read, wherever the server put it. */
+function thinkingText(reply: Reply): string {
+  const given = [reply.reasoning_content, reply.reasoning].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== '',
+  );
+  if (given) return given.trim();
+  const inAnswer = /^([\s\S]*)<\/think>/.exec(reply.content ?? '')?.[1] ?? '';
+  return inAnswer.replaceAll(/<\/?think>/g, '').trim();
 }
 
 type WireMessage =
@@ -86,15 +114,20 @@ function errorDetail(body: string): string {
   return '';
 }
 
-/** The reply as text, refusing one too large to hold however small it was sent. */
-async function readBody(response: Response): Promise<string> {
+/**
+ * The reply as text, refusing one too large to hold however small it was sent.
+ * With somewhere for it to go as it arrives, none is kept.
+ */
+async function readBody(response: Response, onText?: (text: string) => void): Promise<string> {
   const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder();
   let bytes = 0;
   // Leaving the loop early also cancels the rest of the download.
   for await (const chunk of response.body ?? []) {
     bytes += chunk.byteLength;
     if (bytes > MAX_REPLY_BYTES) throw new AskError("The model server's reply was too large");
-    chunks.push(chunk);
+    if (onText) onText(decoder.decode(chunk, { stream: true }));
+    else chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -103,7 +136,13 @@ async function readBody(response: Response): Promise<string> {
 async function request(
   server: AskServer,
   path: string,
-  options: { body?: unknown; headers?: Record<string, string>; timeoutMs: number },
+  options: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    timeoutMs: number;
+    /** Takes the body as it arrives, if the server streams it. */
+    onText?: (text: string) => void;
+  },
   signal: AbortSignal,
 ): Promise<string> {
   let status: number;
@@ -122,9 +161,11 @@ async function request(
       signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)]),
     });
     status = response.status;
-    body = await readBody(response);
+    const streamed =
+      response.ok && response.headers.get('content-type')?.includes('text/event-stream');
+    body = await readBody(response, streamed ? options.onText : undefined);
   } catch (err) {
-    if (signal.aborted || err instanceof AskError) throw err;
+    if (signal.aborted || err instanceof AskError || err instanceof ReplyStreamError) throw err;
     if (err instanceof Error && err.name === 'TimeoutError') {
       throw new AskError('The model took too long to answer');
     }
@@ -138,7 +179,10 @@ async function request(
     );
   }
   if (status < 200 || status >= 300) {
-    throw new AskError(`The model's server answered with error ${status}${errorDetail(body)}`);
+    throw new AskError(
+      `The model's server answered with error ${status}${errorDetail(body)}`,
+      status,
+    );
   }
   return body;
 }
@@ -148,13 +192,64 @@ async function complete(
   messages: readonly WireMessage[],
   tools: readonly unknown[],
   signal: AbortSignal,
-) {
+  /** Told of the reply as it's written, where the server can stream it. */
+  onMore?: (soFar: ReplySoFar) => void,
+): Promise<Reply> {
+  if (onMore) {
+    try {
+      return await completeStreamed(endpoint, messages, tools, signal, onMore);
+    } catch (err) {
+      // Some services refuse to stream a model they'd otherwise answer with.
+      if (!(err instanceof AskError && err.status === 400)) throw err;
+    }
+  }
   const body = await request(
     endpoint,
     '/chat/completions',
     { body: { model: endpoint.model, messages, tools }, timeoutMs: REPLY_TIMEOUT_MS },
     signal,
   );
+  return parseReply(body);
+}
+
+async function completeStreamed(
+  endpoint: AskEndpoint,
+  messages: readonly WireMessage[],
+  tools: readonly unknown[],
+  signal: AbortSignal,
+  onMore: (soFar: ReplySoFar) => void,
+): Promise<Reply> {
+  const stream = new ReplyStream(onMore);
+  let streamed = false;
+  try {
+    const body = await request(
+      endpoint,
+      '/chat/completions',
+      {
+        body: { model: endpoint.model, messages, tools, stream: true },
+        timeoutMs: REPLY_TIMEOUT_MS,
+        onText: (text) => {
+          streamed = true;
+          stream.push(text);
+        },
+      },
+      signal,
+    );
+    // A server that doesn't stream sends the reply whole.
+    return streamed ? stream.end() : parseReply(body);
+  } catch (err) {
+    if (!(err instanceof ReplyStreamError)) throw err;
+    if (err.message === 'ended early') {
+      throw new AskError("The model's server stopped before the answer was finished");
+    }
+    if (typeof err.detail === 'string') {
+      throw new AskError(`The model's server ran into an error${errorDetail(err.detail)}`);
+    }
+    throw new AskError("The server's reply wasn't in the format of an OpenAI-compatible API");
+  }
+}
+
+function parseReply(body: string): Reply {
   try {
     return replySchema.parse(JSON.parse(body)).choices[0]!.message;
   } catch {
@@ -167,6 +262,78 @@ async function complete(
  * without its opening tag.
  */
 const withoutThinking = (text: string) => text.replace(/^[\s\S]*<\/think>/, '').trim();
+
+/** Whether what's written so far is more than thinking left in the answer. */
+function startsAnswer(content: string): boolean {
+  const start = content.trimStart();
+  if (content.includes('</think>')) return withoutThinking(content) !== '';
+  return !start.startsWith('<think>') && !'<think>'.startsWith(start);
+}
+
+/** Keeps the steps to an answer, telling of each as it goes. */
+class Trace {
+  readonly steps: AskStepDto[] = [];
+  private thought = { text: '', since: 0, until: 0 };
+  private writing = false;
+
+  constructor(private readonly onEvent?: (event: AskStreamEvent) => void) {}
+
+  readonly onMore = ({ content, thinking }: ReplySoFar) => {
+    if (thinking) {
+      const now = Date.now();
+      if (!this.thought.text) this.thought.since = now;
+      this.thought.text += thinking;
+      this.thought.until = now;
+      this.writing = false;
+      this.onEvent?.({ type: 'thinking', text: thinking });
+    }
+    if (content && !this.writing && startsAnswer(content)) {
+      this.endThought();
+      this.writing = true;
+      this.onEvent?.({ type: 'writing' });
+    }
+  };
+
+  /** Asks for a reply, and keeps the thinking in it. */
+  async round(reply: () => Promise<Reply>): Promise<Reply> {
+    this.writing = false;
+    const [since, before] = [Date.now(), this.steps.length];
+    const message = await reply();
+    this.endThought();
+    // Not told of as it went: a whole reply, or thinking left in the answer.
+    const text = thinkingText(message);
+    if (text && this.steps.length === before) this.addThought(text, Date.now() - since);
+    return message;
+  }
+
+  /** Runs a lookup, giving back what the model is told of it. */
+  async lookup(
+    label: string,
+    args: Record<string, unknown>,
+    run: () => Promise<{ result: unknown; error: string | null }>,
+  ): Promise<unknown> {
+    const since = Date.now();
+    this.onEvent?.({ type: 'lookup', label, args });
+    const { result, error } = await run();
+    this.add({ type: 'lookup', label, args, error, ms: Date.now() - since });
+    return result;
+  }
+
+  private endThought(): void {
+    const { text, since, until } = this.thought;
+    this.thought = { text: '', since: 0, until: 0 };
+    if (text.trim()) this.addThought(text.trim(), until - since);
+  }
+
+  private addThought(text: string, ms: number): void {
+    this.add({ type: 'thinking', text: text.slice(0, MAX_THINKING), ms });
+  }
+
+  private add(step: AskStepDto): void {
+    this.steps.push(step);
+    this.onEvent?.({ type: 'step', step });
+  }
+}
 
 export function systemPrompt(
   today: string,
@@ -198,6 +365,16 @@ function parseArguments(raw: z.infer<typeof toolCallSchema>['function']['argumen
   }
 }
 
+/** What a call asked for, to show; nothing if it can't be read. */
+function shownArguments(call: z.infer<typeof toolCallSchema>): Record<string, unknown> {
+  try {
+    const args = parseArguments(call.function.arguments);
+    return typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Calls as they go back to the model: with an id, and arguments its server can parse. */
 function wireCalls(calls: readonly z.infer<typeof toolCallSchema>[], idPrefix: string) {
   return calls.map((call, i) => {
@@ -221,8 +398,14 @@ export async function ask(
   ctx: ToolContext,
   endpoint: AskEndpoint,
   conversation: readonly AskMessage[],
-  options: { signal: AbortSignal; log: Logger },
+  options: {
+    signal: AbortSignal;
+    log: Logger;
+    /** Told of the work as it happens. */
+    onEvent?: (event: AskStreamEvent) => void;
+  },
 ): Promise<AskAnswerDto> {
+  const { onEvent } = options;
   const today = localCalendar(ctx.timeZone).day(ctx.now);
   const messages: WireMessage[] = [
     { role: 'system', content: systemPrompt(today, await dataCoverage(ctx), ctx.personal) },
@@ -230,14 +413,17 @@ export async function ask(
   ];
   const tools = toolDefinitions(ctx.personal);
   const sources: AskSourceDto[] = [];
+  const trace = new Trace(onEvent);
   let nudged = false;
   let looked = 0;
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const reply = await complete(endpoint, messages, tools, options.signal);
+    const reply = await trace.round(() =>
+      complete(endpoint, messages, tools, options.signal, onEvent && trace.onMore),
+    );
     const calls = (reply.tool_calls ?? []).slice(0, MAX_CALLS_PER_ROUND);
     const text = withoutThinking(reply.content ?? '');
     if (calls.length === 0) {
-      if (text) return { answer: text, sources };
+      if (text) return { answer: text, trace: trace.steps, sources };
       if (nudged) throw new AskError('The model gave an empty answer. Try asking again');
       nudged = true;
       messages.push({ role: 'user', content: 'Now answer the question.' });
@@ -250,19 +436,24 @@ export async function ask(
     for (const [i, call] of calls.entries()) {
       options.signal.throwIfAborted();
       const name = call.function.name;
-      let result: unknown;
-      try {
-        const args = parseArguments(call.function.arguments);
-        result = await runTool(ctx, name, args);
-        sources.push({ label: toolLabel(name), result: result as AskSourceDto['result'] });
-      } catch (err) {
-        // The model gets another go at a call it got wrong.
-        if (err instanceof AskToolError) result = { error: err.message };
-        else {
-          options.log.error({ err, lookup: toolLabel(name) }, 'assistant lookup failed');
-          result = { error: 'This lookup failed. Tell the user it is unavailable.' };
+      const label = toolLabel(name);
+      const result = await trace.lookup(label, shownArguments(call), async () => {
+        try {
+          const found = await runTool(ctx, name, parseArguments(call.function.arguments));
+          sources.push({ label, result: found as AskSourceDto['result'] });
+          return { result: found, error: null };
+        } catch (err) {
+          // The model gets another go at a call it got wrong.
+          if (err instanceof AskToolError) {
+            return { result: { error: err.message }, error: err.message };
+          }
+          options.log.error({ err, lookup: label }, 'assistant lookup failed');
+          return {
+            result: { error: 'This lookup failed. Tell the user it is unavailable.' },
+            error: 'Something went wrong',
+          };
         }
-      }
+      });
       messages.push({
         role: 'tool',
         tool_call_id: wired[i]!.id,

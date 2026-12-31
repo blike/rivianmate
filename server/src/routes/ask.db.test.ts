@@ -11,7 +11,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import type { AskAnswerDto, AskSettingsUpdate } from '../api-types.js';
+import type { AskAnswerDto, AskSettingsUpdate, AskStreamEvent } from '../api-types.js';
 import type { AppContext } from '../context.js';
 import { TokenCrypto } from '../crypto.js';
 import { createDb, runMigrations } from '../db/client.js';
@@ -53,7 +53,12 @@ type Reply = { content?: string | null; tool_calls?: unknown[]; reasoning_conten
 interface Received {
   path: string;
   headers: IncomingHttpHeaders;
-  body: { model: string; messages: { role: string; content: string }[]; tools: unknown[] };
+  body: {
+    model: string;
+    messages: { role: string; content: string }[];
+    tools: unknown[];
+    stream?: boolean;
+  };
 }
 
 const call = (name: string, args: unknown, id = 'c1') => ({
@@ -68,7 +73,11 @@ describe.skipIf(!url)('assistant with Postgres', () => {
   let model: Server;
   let baseUrl: string;
   let received: Received[];
-  let replies: (Reply | { status: number; body: string; location?: string })[];
+  let replies: (
+    | Reply
+    | { status: number; body: string; location?: string }
+    | { deltas: object[]; cut?: boolean }
+  )[];
 
   beforeAll(async () => {
     await runMigrations(url!, join(here, '..', '..', 'drizzle'));
@@ -86,6 +95,14 @@ describe.skipIf(!url)('assistant with Postgres', () => {
         if ('status' in reply) {
           res.writeHead(reply.status, reply.location ? { Location: reply.location } : {});
           res.end(reply.body);
+          return;
+        }
+        if ('deltas' in reply) {
+          res.setHeader('Content-Type', 'text/event-stream');
+          for (const delta of reply.deltas) {
+            res.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
+          }
+          res.end(reply.cut ? '' : 'data: [DONE]\n\n');
           return;
         }
         res.setHeader('Content-Type', 'application/json');
@@ -173,11 +190,17 @@ describe.skipIf(!url)('assistant with Postgres', () => {
       payload: { enabled: true, baseUrl, model: 'test-model', ...over },
     });
   /** Asked with the settings as saved, unless told otherwise. */
-  const question = async (content: string, vehicleId = VEHICLE, shown: object = {}) => {
+  const question = async (
+    content: string,
+    vehicleId = VEHICLE,
+    shown: object = {},
+    headers: Record<string, string> = {},
+  ) => {
     const { includePersonal, baseUrl } = (await app.inject({ url: '/api/settings/ask' })).json();
     return app.inject({
       method: 'POST',
       url: `/api/vehicles/${vehicleId}/ask`,
+      headers,
       payload: {
         messages: [{ role: 'user', content }],
         tz: 'America/New_York',
@@ -239,6 +262,10 @@ describe.skipIf(!url)('assistant with Postgres', () => {
     const res = await question('How far in November?');
     const body = res.json() as AskAnswerDto;
     expect(body.answer).toBe('You drove 10 miles.');
+    expect(body.trace).toMatchObject([
+      { type: 'lookup', label: 'Drive totals', args: RANGE, error: null },
+      { type: 'thinking', text: '10 it is' },
+    ]);
     expect(body.sources).toHaveLength(1);
     expect(body.sources[0]).toMatchObject({
       label: 'Drive totals',
@@ -423,7 +450,7 @@ describe.skipIf(!url)('assistant with Postgres', () => {
     expect(lastResult().groups[0]).toMatchObject({ energy_used: 3.5, efficiency: 2.84 });
   });
 
-  it("returns a model's thinking and extra fields with its calls, but shows neither", async () => {
+  it("returns a model's thinking and extra fields with its calls, and keeps thinking out of the answer", async () => {
     await save();
     const extra = { ...call('vehicle_status', {}), extra_content: { signature: 'abc' } };
     replies = [
@@ -435,8 +462,116 @@ describe.skipIf(!url)('assistant with Postgres', () => {
       reasoning_content: 'let me look',
       tool_calls: [{ extra_content: { signature: 'abc' } }],
     });
-    expect((res.json() as AskAnswerDto).answer).toBe('All good.');
-    expect(res.body).not.toMatch(/let me look|got it|stray/);
+    const body = res.json() as AskAnswerDto;
+    expect(body.answer).toBe('All good.');
+    expect(body.trace).toMatchObject([
+      { type: 'thinking', text: 'let me look' },
+      { type: 'lookup', label: 'Latest status' },
+      { type: 'thinking', text: 'got it' },
+    ]);
+    expect(res.body).not.toMatch(/stray|signature/);
+  });
+
+  const streamed = async (content: string) => {
+    const res = await question(content, VEHICLE, {}, { accept: 'application/x-ndjson' });
+    const events = res.body
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as AskStreamEvent);
+    return { res, events };
+  };
+
+  it('tells of the work as it happens, then sends the answer whole', async () => {
+    await save();
+    const { index, ...first } = { index: 0, ...call('drive_stats', RANGE) };
+    const args = first.function.arguments;
+    const part = (more: object) => ({ tool_calls: [{ index, ...more }] });
+    replies = [
+      {
+        deltas: [
+          { reasoning: 'Look ' },
+          { reasoning: 'it up' },
+          part({ ...first, function: { name: 'drive_stats', arguments: args.slice(0, 9) } }),
+          part({ function: { arguments: args.slice(9) } }),
+        ],
+      },
+      { deltas: [{ reasoning: 'Ten' }, { content: 'You drove ' }, { content: '10 miles.' }] },
+    ];
+    const { res, events } = await streamed('How far in November?');
+    expect(res.headers['content-type']).toBe('application/x-ndjson');
+    expect(received[0]!.body.stream).toBe(true);
+    const ms = expect.any(Number) as number;
+    const trace = [
+      { type: 'thinking', text: 'Look it up', ms },
+      { type: 'lookup', label: 'Drive totals', args: RANGE, error: null, ms },
+      { type: 'thinking', text: 'Ten', ms },
+    ];
+    expect(events.slice(0, -1)).toEqual([
+      { type: 'thinking', text: 'Look ' },
+      { type: 'thinking', text: 'it up' },
+      { type: 'step', step: trace[0] },
+      { type: 'lookup', label: 'Drive totals', args: RANGE },
+      { type: 'step', step: trace[1] },
+      { type: 'thinking', text: 'Ten' },
+      { type: 'step', step: trace[2] },
+      { type: 'writing' },
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      answer: {
+        answer: 'You drove 10 miles.',
+        trace,
+        sources: [{ label: 'Drive totals', result: { groups: [{ distance: 10 }] } }],
+      },
+    });
+  });
+
+  it('keeps thinking left in a streamed answer out of it', async () => {
+    await save();
+    replies = [{ deltas: [{ content: '<th' }, { content: 'ink>hm' }, { content: '</think>Yes' }] }];
+    const { events } = await streamed('Hi');
+    expect(events.map((e) => e.type)).toEqual(['writing', 'step', 'done']);
+    expect(events.at(-1)).toMatchObject({
+      answer: { answer: 'Yes', trace: [{ type: 'thinking', text: 'hm' }] },
+    });
+  });
+
+  it('shows a lookup that came to nothing, and why', async () => {
+    await save();
+    replies = [
+      { tool_calls: [call('drive_stats', { from: '2026-02-30', to: '2026-03-01' })] },
+      { tool_calls: [{ id: 'x', function: { name: 'drive_stats', arguments: '{oops' } }] },
+    ];
+    const { trace } = (await question('Hi')).json() as AskAnswerDto;
+    expect(trace).toMatchObject([
+      { label: 'Drive totals', error: expect.stringContaining('not a real date') },
+      { label: 'Drive totals', args: {}, error: expect.stringContaining('not valid JSON') },
+    ]);
+  });
+
+  it('answers whole when the server cannot stream', async () => {
+    await save();
+    replies = [{ content: 'Whole.' }];
+    expect((await streamed('Hi')).events).toMatchObject([
+      { type: 'done', answer: { answer: 'Whole.' } },
+    ]);
+    received = [];
+    replies = [{ status: 400, body: '{"error":"cannot stream"}' }, { content: 'Whole.' }];
+    expect((await streamed('Hi')).events).toMatchObject([{ type: 'done' }]);
+    expect(received.map((r) => r.body.stream)).toEqual([true, undefined]);
+  });
+
+  it('says what went wrong, by status until something was sent and in the stream after', async () => {
+    await save();
+    replies = [{ status: 404, body: '' }];
+    const { res } = await streamed('Hi');
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toContain('404');
+    replies = [{ deltas: [{ content: 'Half an' }], cut: true }];
+    expect((await streamed('Hi')).events).toEqual([
+      { type: 'writing' },
+      { type: 'error', error: expect.stringContaining('before the answer was finished') },
+    ]);
   });
 
   it('refuses a conversation held under other settings, before the model hears of it', async () => {

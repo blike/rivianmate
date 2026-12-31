@@ -38,23 +38,25 @@ export function waitingLine(since: number, now: number): string {
   return WAITING_LINES[(first + shown * STEP) % WAITING_LINES.length]!;
 }
 
-export function Waiting(props: { since: number }) {
+/** Whole seconds since then, counting up. */
+export function useSecondsSince(since: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.floor(Math.max(0, now - props.since) / 1000);
+  return Math.floor(Math.max(0, now - since) / 1000);
+}
+
+/** Something to look at until there's a first step to show. */
+export function Waiting(props: { since: number; seconds: number }) {
+  const { since, seconds } = props;
   return (
-    <div className="py-1 text-sm text-(--text-muted)">
-      {/* Said once; a screen reader shouldn't have to sit through the rest. */}
-      <span role="status" className="sr-only">
-        Looking that up…
+    <p aria-hidden className="flex gap-3 py-1 text-sm text-(--text-muted)">
+      <span className="motion-safe:animate-pulse">
+        {waitingLine(since, since + seconds * 1000)}…
       </span>
-      <p aria-hidden className="flex gap-3">
-        <span className="motion-safe:animate-pulse">{waitingLine(props.since, now)}…</span>
-        <span className="shrink-0 tabular-nums">{seconds} s</span>
-      </p>
-    </div>
+      <span className="shrink-0 tabular-nums">{seconds} s</span>
+    </p>
   );
 }

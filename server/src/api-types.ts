@@ -1050,7 +1050,36 @@ export interface AskSourceDto {
   result: Record<string, unknown>;
 }
 
+/** Something done on the way to an answer, once it's finished. */
+export type AskStepDto =
+  | { type: 'thinking'; text: string; ms: number }
+  | {
+      type: 'lookup';
+      label: string;
+      /** What the model asked for: dates, grouping and so on. */
+      args: Record<string, unknown>;
+      /** Why it came to nothing, if it did. */
+      error: string | null;
+      ms: number;
+    };
+
+/** Work on an answer as it happens, one JSON object to a line, for a request that accepts that. */
+export type AskStreamEvent =
+  /** More of what the model is thinking. */
+  | { type: 'thinking'; text: string }
+  /** A lookup has started. */
+  | { type: 'lookup'; label: string; args: Record<string, unknown> }
+  /** The step under way has finished; this is all of it. */
+  | { type: 'step'; step: AskStepDto }
+  /** The model has started on the answer, which comes whole. */
+  | { type: 'writing' }
+  /** Always last, unless there's an error. */
+  | { type: 'done'; answer: AskAnswerDto }
+  | { type: 'error'; error: string };
+
 export interface AskAnswerDto {
   answer: string;
+  /** What was done to get there, in order. Thinking is only in it if the model's server says. */
+  trace: AskStepDto[];
   sources: AskSourceDto[];
 }

@@ -4,8 +4,8 @@ import { useAskSettings } from '../../api/hooks';
 import { PageHeader } from '../../components/PageHeader';
 import { Composer } from './Composer';
 import type { AskConversation } from './conversation';
-import { Answer, Exchange } from './Exchange';
-import { Waiting } from './Waiting';
+import { Answer, Exchange, Working } from './Exchange';
+import { PastTrace } from './Trace';
 import { ASK_EXAMPLES } from './examples';
 import { followUpsFor } from './followUps';
 import { ASK_NAME } from './name';
@@ -16,7 +16,7 @@ const settingsLink = '/settings?section=ask';
 /** Questions about the vehicle's data, and their answers. */
 export function AskPage(props: { conversation: AskConversation }) {
   const { data: settings, isPending, isError } = useAskSettings();
-  const { turns, asking, askedAt, failed, send, stop, clear } = props.conversation;
+  const { turns, asking, askedAt, live, failed, send, stop, clear } = props.conversation;
   const [draft, setDraft] = useState('');
   const latest = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -121,11 +121,12 @@ export function AskPage(props: { conversation: AskConversation }) {
         ))}
         {asking && (
           <Exchange key={turns.length} ref={latest} question={asking}>
-            <Waiting since={askedAt} />
+            {live && <Working live={live} since={askedAt} onGrow={follow} />}
           </Exchange>
         )}
         {failed && (
           <Exchange key={turns.length} ref={latest} question={failed.question}>
+            <PastTrace steps={failed.trace ?? []} title="Work so far" />
             <div className="flex flex-wrap items-center gap-3">
               <p
                 role="alert"

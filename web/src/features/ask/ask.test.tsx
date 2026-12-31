@@ -14,7 +14,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { ApiError, type AskSettingsDto, api } from '../../api/client';
+import { ApiError, type AskSettingsDto, type AskStepDto, api } from '../../api/client';
 import { AskPanel } from '../settings/AskPanel';
 import { AnswerActions } from './AnswerActions';
 import { AskPage } from './AskPage';
@@ -22,6 +22,7 @@ import { WAITING_LINES, waitingLine } from './Waiting';
 import { ASK_EXAMPLES } from './examples';
 import { type AskTurn, type Conversation, messagesFor, useAskConversation } from './conversation';
 import { followUpsFor } from './followUps';
+import { LiveAnswer } from './liveAnswer';
 import { sourceView } from './sources';
 
 const ON: AskSettingsDto = {
@@ -34,6 +35,8 @@ const ON: AskSettingsDto = {
 const turn = (n: number, answer = `A${n}`): AskTurn => ({
   question: `Q${n}`,
   answer,
+  trace: [],
+  seconds: 5,
   sources: [],
 });
 
@@ -54,6 +57,7 @@ const page = (settings: AskSettingsDto, over: Partial<Conversation> = {}) =>
         turns: [],
         asking: null,
         askedAt: 0,
+        live: over.asking ? new LiveAnswer() : null,
         failed: null,
         send: () => {},
         stop: () => {},
@@ -176,6 +180,28 @@ describe('AskPage', () => {
     expect(new Set(WAITING_LINES).size).toBe(WAITING_LINES.length);
   });
 
+  const THOUGHT: AskStepDto = { type: 'thinking', text: 'Let me <b>look</b>', ms: 4800 };
+  const LOOKUP: AskStepDto = {
+    type: 'lookup',
+    label: 'Drive totals',
+    args: { from: '2026-11-01', group_by: 'month', driver: null },
+    error: null,
+    ms: 120,
+  };
+
+  it('folds the steps away above the answer, and leaves them out when there are none', () => {
+    const html = page(ON, { turns: [{ ...turn(1), trace: [THOUGHT, LOOKUP] }] });
+    expect(html).toContain('Worked for 5 s · 1 lookup');
+    expect(html).not.toMatch(/<details[^>]* open/);
+    expect(html).toContain('Let me &lt;b&gt;look');
+    expect(html).toContain('4.8 s');
+    expect(html).toContain('Looked up Drive totals');
+    expect(html).toMatch(/Group by<\/dt><dd[^>]*>month/);
+    expect(html).not.toContain('Driver<');
+    expect(html.indexOf('Worked for')).toBeLessThan(html.indexOf('A1'));
+    expect(page(ON, { turns: [turn(1)] })).not.toContain('Worked for');
+  });
+
   it('offers follow-ups to the last answer only, and none while busy', () => {
     const looked = { ...turn(1), sources: [{ label: 'Drive totals', result: {} }] };
     expect(page(ON, { turns: [looked] })).toContain('Break that down by month');
@@ -191,6 +217,45 @@ describe('AskPage', () => {
     const html = page(ON, { asking: 'Q' });
     expect(html).toContain('aria-label="Stop"');
     expect(html).not.toContain('aria-label="Send"');
+  });
+
+  it('shows each step as it happens, its thinking open until it is done', () => {
+    const live = new LiveAnswer();
+    const html = () => page(ON, { asking: 'Q', live });
+    live.add({ type: 'thinking', text: 'Let me ' });
+    live.add({ type: 'thinking', text: '<b>look</b>' });
+    expect(html()).toMatch(/<details[^>]* open/);
+    expect(html()).toContain('Thinking');
+    expect(html()).toContain('Let me &lt;b&gt;look');
+    live.add({ type: 'step', step: THOUGHT });
+    live.add({ type: 'lookup', label: 'Drive totals', args: {} });
+    expect(html()).not.toMatch(/<details[^>]* open/);
+    expect(html()).toContain('Looking up Drive totals');
+    live.add({ type: 'step', step: { ...LOOKUP, error: 'not a real date' } as AskStepDto });
+    expect(html()).toContain('Couldn’t look up Drive totals');
+    expect(html()).toContain('not a real date');
+    live.add({ type: 'writing' });
+    expect(html()).toContain('Writing the answer');
+  });
+
+  it('shows a waiting line only until the first step, then the time by the current one', () => {
+    const live = new LiveAnswer();
+    const askedAt = Date.now() - 12_300;
+    const html = () => page(ON, { asking: 'Q', askedAt, live });
+    const waiting = () => WAITING_LINES.some((line) => html().includes(line));
+    expect(waiting()).toBe(true);
+    live.add({ type: 'thinking', text: 'Hm' });
+    expect(waiting()).toBe(false);
+    expect(html()).toContain('12 s total');
+    // Between steps there's still a sign of life.
+    live.add({ type: 'step', step: LOOKUP });
+    expect(waiting()).toBe(false);
+    expect(html()).toMatch(/Working<.*12 s total/);
+  });
+
+  it('keeps the steps of a question that was stopped', () => {
+    const failed = { question: 'Q', error: 'Stopped.', stopped: true, trace: [LOOKUP] };
+    expect(page(ON, { failed })).toContain('Looked up Drive totals');
   });
 
   it('opens the figures behind an answer, and closes them again', () => {
@@ -229,6 +294,46 @@ describe('AskPage', () => {
   });
 });
 
+describe('api.ask', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Answers with these bytes, a few at a time, so characters and lines get split. */
+  const answering = (body: string, status = 200) => {
+    const bytes = new TextEncoder().encode(body);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 5) controller.enqueue(bytes.slice(i, i + 5));
+        controller.close();
+      },
+    });
+    vi.stubGlobal('fetch', async () => new Response(stream, { status }));
+    const events: unknown[] = [];
+    const answer = api.ask('v1', [], ON, new AbortController().signal, (e) => events.push(e));
+    return { events, answer };
+  };
+  const text = '{"type":"thinking","text":"10 °C"}\n';
+
+  it('passes on each event, and gives back the whole answer', async () => {
+    const whole = { answer: '10 °C', trace: [], sources: [] };
+    const { events, answer } = answering(
+      `${text}${JSON.stringify({ type: 'done', answer: whole })}\n`,
+    );
+    expect(await answer).toEqual(whole);
+    expect(events).toEqual([{ type: 'thinking', text: '10 °C' }]);
+  });
+
+  it('fails on an error, before or during the answer, and on a lost connection', async () => {
+    await expect(answering('{"error":"Busy"}', 429).answer).rejects.toMatchObject({
+      message: 'Busy',
+      status: 429,
+    });
+    await expect(answering(`${text}{"type":"error","error":"Oops"}\n`).answer).rejects.toThrow(
+      'Oops',
+    );
+    await expect(answering(text).answer).rejects.toThrow('connection was lost');
+  });
+});
+
 describe('useAskConversation', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -244,13 +349,13 @@ describe('useAskConversation', () => {
   };
 
   it('keeps an answer that arrives after switching away, and servers apart', async () => {
-    let answer!: (value: { answer: string; sources: [] }) => void;
+    let answer!: (value: { answer: string; trace: []; sources: [] }) => void;
     const ask = vi.spyOn(api, 'ask').mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const hook = start({ v: 'v1', settings: LOCAL });
     act(() => hook.result.current.send('Q1'));
     expect(hook.result.current.asking).toBe('Q1');
     hook.rerender({ v: 'v2', settings: LOCAL });
-    await act(async () => answer({ answer: 'A1', sources: [] }));
+    await act(async () => answer({ answer: 'A1', trace: [], sources: [] }));
     expect(hook.result.current.turns).toEqual([]);
     hook.rerender({ v: 'v1', settings: LOCAL });
     expect(hook.result.current).toMatchObject({ turns: [{ answer: 'A1' }], asking: null });
@@ -263,11 +368,14 @@ describe('useAskConversation', () => {
       [{ role: 'user', content: 'Q2' }],
       cloud,
       expect.any(AbortSignal),
+      expect.any(Function),
     );
   });
 
   it('never sends a conversation with places in it once they are left out', async () => {
-    const ask = vi.spyOn(api, 'ask').mockResolvedValue({ answer: 'At Home', sources: [] });
+    const ask = vi
+      .spyOn(api, 'ask')
+      .mockResolvedValue({ answer: 'At Home', trace: [], sources: [] });
     const hook = start({ v: 'v1', settings: LOCAL });
     await act(async () => hook.result.current.send('Q1'));
     expect(hook.result.current.turns).toHaveLength(1);
@@ -279,12 +387,15 @@ describe('useAskConversation', () => {
       [{ role: 'user', content: 'Q2' }],
       without,
       expect.any(AbortSignal),
+      expect.any(Function),
     );
   });
 
   it('moves to the new settings when they were changed elsewhere, saying so', async () => {
     const cloud = { ...ON, baseUrl: 'https://cloud/v1', includePersonal: false };
-    const ask = vi.spyOn(api, 'ask').mockResolvedValueOnce({ answer: 'At Home', sources: [] });
+    const ask = vi
+      .spyOn(api, 'ask')
+      .mockResolvedValueOnce({ answer: 'At Home', trace: [], sources: [] });
     vi.spyOn(api, 'askSettings').mockResolvedValue(cloud);
     const hook = start({ v: 'v1', settings: LOCAL });
     await act(async () => hook.result.current.send('Q1'));
@@ -299,7 +410,9 @@ describe('useAskConversation', () => {
   });
 
   it('stops a question, and keeps it to try again', async () => {
-    vi.spyOn(api, 'ask').mockImplementation((_vehicle, _messages, _settings, signal) => {
+    const step: AskStepDto = { type: 'thinking', text: 'Hm', ms: 10 };
+    vi.spyOn(api, 'ask').mockImplementation((_vehicle, _messages, _settings, signal, onEvent) => {
+      onEvent({ type: 'step', step });
       return new Promise((_, reject) =>
         signal.addEventListener('abort', () => reject(signal.reason)),
       );
@@ -310,7 +423,7 @@ describe('useAskConversation', () => {
     expect(hook.result.current).toMatchObject({
       turns: [],
       asking: null,
-      failed: { question: 'Q1', stopped: true },
+      failed: { question: 'Q1', stopped: true, trace: [step] },
     });
   });
 
