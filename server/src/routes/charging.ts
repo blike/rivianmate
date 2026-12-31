@@ -286,7 +286,7 @@ export interface PlaceContext {
   navigated: NavigatedSpot[];
 }
 
-export async function placeContext(ctx: AppContext): Promise<PlaceContext> {
+export async function placeContext(ctx: Pick<AppContext, 'db'>): Promise<PlaceContext> {
   const boxes = await ctx.db
     .select({ latitude: wallboxes.latitude, longitude: wallboxes.longitude })
     .from(wallboxes);

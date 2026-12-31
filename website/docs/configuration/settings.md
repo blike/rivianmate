@@ -13,6 +13,7 @@ they survive updates and restores.
 | **General**       | Units (metric or imperial, °C or °F) and currency, outside services (addresses and weather), Rivian account, vehicles |
 | **Locations**     | Saved places such as home and work, with an electricity rate for each, used for charging costs and drive labels       |
 | **Notifications** | Destinations (Discord, Apprise) and which alerts to send. See [Notifications](./notifications.md)                     |
+| **AI Assistant**  | Choose the model that answers questions about your data. See [AI Assistant](./ai-assistant.md)                        |
 | **Import Data**   | Bring in history from other apps. See [Importing data](../import/overview.md)                                         |
 | **Data Feeds**    | How RivianMate is talking to Rivian: the live stream, fallback polling and request history                            |
 | **Security**      | Change the RivianMate password, and create or revoke read-only [API keys](../integrations/api.md)                     |

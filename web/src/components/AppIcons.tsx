@@ -80,6 +80,17 @@ export function HealthIcon() {
   );
 }
 
+/** RivianMate's logo, headlights and light bar; the bar in the accent where it stands for the app. */
+export function AskIcon(props: { bar?: string }) {
+  return (
+    <Icon>
+      <rect x="2" y="6.5" width="5.7" height="11" rx="2.85" />
+      <rect x="16.3" y="6.5" width="5.7" height="11" rx="2.85" />
+      <path d="M10 12h4" stroke={props.bar} />
+    </Icon>
+  );
+}
+
 export function SettingsIcon() {
   return (
     <Icon>

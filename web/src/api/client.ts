@@ -1,5 +1,15 @@
 import type {
   ApiKeyDto,
+  AskAnswerDto,
+  AskMessage,
+  AskModelsResult,
+  AskSettingsDto,
+  AskSettingsUpdate,
+  AskSourceDto,
+  AskStepDto,
+  AskStreamEvent,
+  AskSwitchUpdate,
+  AskTestResult,
   BatteryHealthDto,
   BatteryWindowDto,
   ChargeSpanDto,
@@ -66,6 +76,13 @@ import type {
 
 export type {
   ApiKeyDto,
+  AskMessage,
+  AskSettingsDto,
+  AskSettingsUpdate,
+  AskStepDto,
+  AskStreamEvent,
+  AskSwitchUpdate,
+  AskSourceDto,
   CreateApiKeyInput,
   CreatedApiKeyDto,
   TripActivityKind,
@@ -121,22 +138,57 @@ export class ApiError extends Error {
   }
 }
 
+async function errorOf(response: Response): Promise<ApiError> {
+  let message = `Request failed (${response.status})`;
+  try {
+    const body = (await response.json()) as { error?: string };
+    if (body.error) message = body.error;
+  } catch {
+    // keep default message
+  }
+  return new ApiError(message, response.status);
+}
+
+/** An answer and the work on it: each event goes to `onEvent`, and the whole answer comes back. */
+async function requestAnswer(
+  path: string,
+  body: unknown,
+  onEvent: (event: AskStreamEvent) => void,
+  signal: AbortSignal,
+): Promise<AskAnswerDto> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) throw await errorOf(response);
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
+    rest = lines.pop()!;
+    for (const line of lines) {
+      const event = JSON.parse(line) as AskStreamEvent;
+      if (event.type === 'done') return event.answer;
+      if (event.type === 'error') throw new ApiError(event.error, 502);
+      onEvent(event);
+    }
+  }
+  throw new Error('The connection was lost before the answer was finished');
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     credentials: 'same-origin',
     ...init,
   });
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const body = (await response.json()) as { error?: string };
-      if (body.error) message = body.error;
-    } catch {
-      // keep default message
-    }
-    throw new ApiError(message, response.status);
-  }
+  if (!response.ok) throw await errorOf(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -392,4 +444,41 @@ export const api = {
     }),
   removeTeslamate: () =>
     request<TeslaMateSettingsDto>('/api/settings/teslamate', { method: 'DELETE' }),
+  askSettings: () => request<AskSettingsDto>('/api/settings/ask'),
+  setAskSettings: (settings: AskSettingsUpdate) =>
+    request<AskSettingsDto>('/api/settings/ask', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+  testAsk: (settings: AskSettingsUpdate) =>
+    request<AskTestResult>('/api/settings/ask/test', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
+  setAskSwitch: (change: AskSwitchUpdate) =>
+    request<AskSettingsDto>('/api/settings/ask', {
+      method: 'PATCH',
+      body: JSON.stringify(change),
+    }),
+  askModels: (server: Pick<AskSettingsUpdate, 'baseUrl' | 'apiKey'>) =>
+    request<AskModelsResult>('/api/settings/ask/models', {
+      method: 'POST',
+      body: JSON.stringify(server),
+    }),
+  /** The zone is the calendar this device's days are in. */
+  ask: (
+    vehicleId: string,
+    messages: AskMessage[],
+    /** What the conversation was held with; refused if the settings have changed since. */
+    settings: Pick<AskSettingsDto, 'baseUrl' | 'includePersonal'>,
+    /** Stops the model too, not just the wait for it. */
+    signal: AbortSignal,
+    onEvent: (event: AskStreamEvent) => void,
+  ) =>
+    requestAnswer(
+      `/api/vehicles/${vehicleId}/ask`,
+      { messages, ...settings, tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      onEvent,
+      signal,
+    ),
 };
