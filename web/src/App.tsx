@@ -1,9 +1,20 @@
 import { useLayoutEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useLiveState, useOrders, useStatus, useUnitPreferences, useVehicles } from './api/hooks';
-import { DeliveryIcon } from './components/AppIcons';
+import { isTeslaMateVehicle } from '@server/teslamate/ids';
+import {
+  useAskSettings,
+  useLiveState,
+  useOrders,
+  useStatus,
+  useUnitPreferences,
+  useVehicles,
+} from './api/hooks';
+import { AskIcon, DeliveryIcon } from './components/AppIcons';
 import { MobileBar, NAV, Sidebar } from './components/AppNav';
 import { PageHeader } from './components/PageHeader';
+import { AskPage } from './features/ask/AskPage';
+import { useAskConversation } from './features/ask/conversation';
+import { ASK_NAME } from './features/ask/name';
 import { ChargingPage } from './features/charging/ChargingPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
@@ -22,6 +33,8 @@ import { loadVehicleId, saveVehicleId, shownVehicleId } from './lib/vehicleChoic
 
 /** On its way: the order is home. Delivered, Overview's Vehicle section links to it. */
 const DELIVERY_NAV = { to: '/', label: 'Delivery', icon: <DeliveryIcon /> };
+
+const ASK_NAV = { to: '/ask', label: ASK_NAME, icon: <AskIcon /> };
 
 export default function App() {
   const { data: status, isLoading, refetch } = useStatus();
@@ -79,6 +92,10 @@ function Shell() {
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   useLiveState(vehicleId);
   const { data: status } = useStatus();
+  const { data: askSettings } = useAskSettings();
+  const conversation = useAskConversation(vehicleId, askSettings);
+  // The assistant reads this app's own database, not TeslaMate's.
+  const canAsk = vehicleId != null && !isTeslaMateVehicle(vehicleId);
   const { data: orders } = useOrders(status?.rivianConnected ?? false);
 
   // Before delivery the account lists no vehicle: home is the order on its way.
@@ -91,16 +108,17 @@ function Shell() {
       setSelectedId(id);
       saveVehicleId(id);
     },
-    items: vehicleId ? NAV : [DELIVERY_NAV],
+    items: !vehicleId ? [DELIVERY_NAV] : canAsk && askSettings?.enabled ? [...NAV, ASK_NAV] : NAV,
     pending: !vehicleId && waiting ? { name: modelName(waiting), detail: 'On its way' } : undefined,
   };
 
   return (
     <div className="min-h-full lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <Sidebar {...nav} />
-      <div className="flex min-h-full min-w-0 flex-col">
+      {/* A page marked data-fill-page is as tall as the screen, to keep its foot at the bottom. */}
+      <div className="flex min-h-full min-w-0 flex-col has-data-fill-page:min-h-dvh">
         <MobileBar {...nav} />
-        <main className="w-full max-w-360 flex-1 px-4 pb-12 sm:px-6 lg:px-10 lg:pt-8 xl:px-12">
+        <main className="w-full max-w-360 flex-1 px-4 pb-12 has-data-fill-page:flex has-data-fill-page:flex-col has-data-fill-page:pb-0 sm:px-6 lg:px-10 lg:pt-8 xl:px-12">
           {vehiclesPending || unitsPending ? null : (
             <Routes>
               {/* Settings needs no vehicle, so a broken connection can always be fixed. */}
@@ -135,6 +153,12 @@ function Shell() {
                       </>
                     }
                   />
+                  {canAsk && (
+                    <Route
+                      path="/ask"
+                      element={<AskPage key={vehicleId} conversation={conversation} />}
+                    />
+                  )}
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
               ) : (

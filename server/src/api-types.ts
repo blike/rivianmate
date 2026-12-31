@@ -995,3 +995,91 @@ export interface TripActivityRef {
   kind: TripActivityKind;
   id: number;
 }
+
+/** The assistant that answers questions about the vehicle's data. */
+export interface AskSettingsDto {
+  enabled: boolean;
+  /** Base address of an OpenAI-compatible API. */
+  baseUrl: string;
+  model: string;
+  /** Whether an API key is saved; the key itself is never sent back. */
+  hasKey: boolean;
+  /** Whether lookups include places, driver names and the vehicle's name. */
+  includePersonal: boolean;
+}
+
+/** A switch to change on its own, for the server the page showed. */
+export interface AskSwitchUpdate {
+  enabled?: boolean;
+  includePersonal?: boolean;
+  baseUrl: string;
+}
+
+export interface AskSettingsUpdate {
+  /** Left out stays as it is. */
+  enabled?: boolean;
+  baseUrl: string;
+  model: string;
+  /** Left out keeps the saved key; null removes it. */
+  apiKey?: string | null;
+  /** Left out keeps the choice for this server, else goes by where it is. */
+  includePersonal?: boolean;
+  /** What the page showed as saved; refused if that has changed since. */
+  shown?: Pick<AskSettingsDto, 'baseUrl' | 'includePersonal'>;
+}
+
+export interface AskTestResult {
+  ok: boolean;
+  error: string | null;
+}
+
+/** The models a server offers, or why they couldn't be listed. */
+export interface AskModelsResult {
+  models: string[];
+  error: string | null;
+}
+
+export interface AskMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Something looked up for an answer: exactly what the model was given. */
+export interface AskSourceDto {
+  label: string;
+  result: Record<string, unknown>;
+}
+
+/** Something done on the way to an answer, once it's finished. */
+export type AskStepDto =
+  | { type: 'thinking'; text: string; ms: number }
+  | {
+      type: 'lookup';
+      label: string;
+      /** What the model asked for: dates, grouping and so on. */
+      args: Record<string, unknown>;
+      /** Why it came to nothing, if it did. */
+      error: string | null;
+      ms: number;
+    };
+
+/** Work on an answer as it happens, one JSON object to a line, for a request that accepts that. */
+export type AskStreamEvent =
+  /** More of what the model is thinking. */
+  | { type: 'thinking'; text: string }
+  /** A lookup has started. */
+  | { type: 'lookup'; label: string; args: Record<string, unknown> }
+  /** The step under way has finished; this is all of it. */
+  | { type: 'step'; step: AskStepDto }
+  /** The model has started on the answer, which comes whole. */
+  | { type: 'writing' }
+  /** Always last, unless there's an error. */
+  | { type: 'done'; answer: AskAnswerDto }
+  | { type: 'error'; error: string };
+
+export interface AskAnswerDto {
+  answer: string;
+  /** What was done to get there, in order. Thinking is only in it if the model's server says. */
+  trace: AskStepDto[];
+  sources: AskSourceDto[];
+}

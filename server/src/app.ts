@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { ZodError } from 'zod';
 import type { AppContext } from './context.js';
 import { apiKeyRoutes } from './routes/api-keys.js';
+import { askRoutes } from './routes/ask.js';
 import { authRoutes, authenticate } from './routes/auth.js';
 import { chargingRoutes } from './routes/charging.js';
 import { historyRoutes } from './routes/history.js';
@@ -125,6 +126,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   await notificationRoutes(app, ctx);
   await logRoutes(app, ctx);
   await teslamateRoutes(app, ctx);
+  await askRoutes(app, ctx);
   await app.register(async (scope) => importRoutes(scope, ctx));
 
   if (ctx.config.WEB_DIST && existsSync(ctx.config.WEB_DIST)) {

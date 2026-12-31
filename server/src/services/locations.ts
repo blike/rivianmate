@@ -55,6 +55,8 @@ export function nearbySpot<T extends Spot>(
   let bestDepth = 1;
   for (const spot of spots) {
     const radiusKm = (spot.radiusM ?? DEFAULT_RADIUS_M) / 1000;
+    // A degree of latitude is over 110 km: too far north or south already.
+    if (Math.abs(lat - spot.lat) * 110 > radiusKm) continue;
     const depth = haversineKm(lat, lon, spot.lat, spot.lon) / radiusKm;
     if (depth <= bestDepth) {
       best = spot;

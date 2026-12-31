@@ -58,6 +58,16 @@ export function PulseIcon() {
   );
 }
 
+export function AskIcon() {
+  return (
+    <NavIcon>
+      <rect x="1.5" y="4.25" width="3.75" height="7.5" rx="1.875" />
+      <rect x="10.75" y="4.25" width="3.75" height="7.5" rx="1.875" />
+      <path d="M7.25 8h1.5" />
+    </NavIcon>
+  );
+}
+
 export function LockIcon() {
   return (
     <NavIcon>
