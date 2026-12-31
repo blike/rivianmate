@@ -29,6 +29,10 @@ FROM node:22-alpine
 # Remove it from the production runtime image.
 RUN rm -rf /usr/local/lib/node_modules/npm \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx
+# Corepack is not needed at runtime either. Also pick up Alpine fixes released
+# since the base image was built.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/corepack /usr/local/bin/corepack
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
 COPY --from=runtime-deps /prod/server/node_modules ./node_modules
