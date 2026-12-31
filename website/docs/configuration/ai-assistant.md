@@ -53,6 +53,16 @@ ask your own, with any dates you like, and follow up on the answers.
 Questions about places and people need **Include places and names**, below. It can't see the routes
 you took or exact coordinates, change your data, or control the vehicle.
 
+Under an answer you also get what it was based on, drawn from your own data rather than by the
+model:
+
+- **Figures and charts** for totals and trends. Where there's more than one thing to chart, such as
+  distance and efficiency, switch between them above the chart.
+- **Drives and charges** in a list. Select one to see its route or charging curve, and **Open in
+  Drives** or **Open in Charging** to go to it.
+
+It shows the last three things looked up; **Data used** has them all.
+
 Follow-up questions work: the last nine questions and answers go along with a new one, so you can
 ask "And in October?" The conversation stays while you use other pages, until you reload the app or
 select **New conversation**. It's never saved.

@@ -274,6 +274,19 @@ describe.skipIf(!url)('assistant with Postgres', () => {
     expect(lastResult()).toEqual(body.sources[0]!.result);
   });
 
+  it('tells the page which drives and charges it listed, but not the model', async () => {
+    await save();
+    replies = [{ tool_calls: [call('list_drives', RANGE), call('list_charges', RANGE, 'c2')] }];
+    const { sources } = (await question('What did I do?')).json() as AskAnswerDto;
+    expect(sources.map((s) => s.activities)).toEqual([
+      { kind: 'drive', records: [{ id: 1, startedAt: '2026-11-05T15:00:00.000Z' }] },
+      { kind: 'charge', records: [{ id: 1, startedAt: '2026-11-06T15:00:00.000Z' }] },
+    ]);
+    expect(lastResult()).toEqual(sources[1]!.result);
+    expect(JSON.stringify(received)).not.toContain('activities');
+    expect(JSON.stringify(received)).not.toContain('2026-11-05T15:00');
+  });
+
   it('prices home charging at the saved rate without saying where home is', async () => {
     await save();
     replies = [{ tool_calls: [call('charging_stats', { ...RANGE, group_by: 'home_away' })] }];

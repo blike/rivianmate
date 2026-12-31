@@ -10,6 +10,7 @@ import {
 import type { LocationPointDto } from '@server/api-types';
 import { isTeslaMateVehicle } from '@server/teslamate/ids';
 import { api, type DriveDetailDto } from '../../api/client';
+import { BackToAsk } from '../../components/BackToAsk';
 import { DayCalendar } from '../../components/DayCalendar';
 import { PageHeader } from '../../components/PageHeader';
 import {
@@ -33,7 +34,7 @@ import {
   profilePosition,
   tooltipTime,
 } from '../../lib/drives';
-import { useGoToDate } from '../../lib/goToDate';
+import { useGoToDate, useLinkedRecord } from '../../lib/goToDate';
 import { useLiveTrail } from '../../lib/liveTrail';
 import { routePlan } from '../../lib/navigation';
 import { location } from '../../lib/state';
@@ -42,7 +43,12 @@ import { DriveList } from './DriveList';
 import { DrivePicker } from './DrivePicker';
 
 export function DrivesPage(props: { vehicleId: string }) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const { linked, forget } = useLinkedRecord();
+  const [selectedId, setSelected] = useState(linked?.id ?? null);
+  const setSelectedId = (id: number | null) => {
+    setSelected(id);
+    forget();
+  };
 
   const pages = useDrivePages(props.vehicleId);
   const { items: drives, isPending: drivesPending } = pages;
@@ -65,7 +71,10 @@ export function DrivesPage(props: { vehicleId: string }) {
     data: detail,
     isPending: detailPending,
     isPlaceholderData: showingPreviousDrive,
+    isError: driveFailed,
   } = useDrive(props.vehicleId, driveId);
+  // A link to a drive that's gone, or another vehicle's, shows the newest instead.
+  if (driveFailed && linked && linked.id === selectedId) setSelected(null);
   const loading = drivesPending || (driveId != null && detailPending);
 
   // Going to a date: a calendar of the month with each day's drives.
@@ -78,6 +87,7 @@ export function DrivesPage(props: { vehicleId: string }) {
     selected: detail,
     onSelect: setSelectedId,
     earliest: coverage?.since ? new Date(coverage.since) : null,
+    linked,
   });
   const calendar = <DayCalendar noun="drive" {...goTo.calendar} />;
   const underWay = detail != null && !detail.endedAt && detail.id === drives?.[0]?.id;
@@ -95,6 +105,7 @@ export function DrivesPage(props: { vehicleId: string }) {
 
   return (
     <>
+      <BackToAsk />
       {/* Until the list shows beside the details, the calendar sits at the header's
           right, so the picker has the width. */}
       <PageHeader title="Drives" action={<div className="lg:hidden">{calendar}</div>} />

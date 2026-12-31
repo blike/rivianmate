@@ -2,11 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIST_LIMIT } from '@server/list-page';
 import { type PageParam, usePages } from '../api/hooks';
 import { DayCalendar } from '../components/DayCalendar';
-import { useGoToDate } from './goToDate';
+import { linkTo, useGoToDate, useLinkedRecord } from './goToDate';
 
 type Listed = { id: number; startedAt: string };
 
@@ -39,7 +40,12 @@ function server(all: Listed[]) {
 
 function List(props: ReturnType<typeof server>) {
   const pages = usePages(['drives', 'v1', 'pages'], props.fetchPage, () => 60_000);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const { linked, forget } = useLinkedRecord();
+  const [selectedId, setSelected] = useState(linked?.id ?? null);
+  const setSelectedId = (id: number) => {
+    setSelected(id);
+    forget();
+  };
   const goTo = useGoToDate({
     queryKey: ['drives', 'v1'],
     fetchWindow: props.fetchWindow,
@@ -47,9 +53,11 @@ function List(props: ReturnType<typeof server>) {
     jumpTo: pages.jumpTo,
     selected: pages.items?.find((r) => r.id === selectedId),
     onSelect: setSelectedId,
+    linked,
   });
   return (
     <>
+      <output>{useLocation().search}</output>
       <DayCalendar noun="drive" {...goTo.calendar} />
       {pages.hasNewer && (
         <>
@@ -66,12 +74,14 @@ function List(props: ReturnType<typeof server>) {
   );
 }
 
-function renderList(all: Listed[]) {
+function renderList(all: Listed[], at = '/drives') {
   const api = server(all);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <List {...api} />
+      <MemoryRouter initialEntries={[at]}>
+        <List {...api} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return api;
@@ -82,11 +92,10 @@ const ids = () =>
     .getAllByRole('listitem')
     .map((li) => li.textContent);
 
-/** Opens the calendar, steps back to `record`'s month, and picks its day. */
-async function pick(record: Listed) {
+/** Opens the calendar (at the month of the record shown, or `now`), steps back to `record`'s, and picks its day. */
+async function pick(record: Listed, now = new Date()) {
   fireEvent.click(screen.getByRole('button', { name: 'Pick a day to show drives from' }));
   const day = new Date(record.startedAt);
-  const now = new Date();
   const back = (now.getFullYear() - day.getFullYear()) * 12 + now.getMonth() - day.getMonth();
   for (let i = 0; i < back; i++) {
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
@@ -124,6 +133,22 @@ describe('going to a date in a list read a page at a time', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to latest' }));
     await waitFor(() => expect(ids()[0]).toBe('0'));
     expect(screen.queryByRole('button', { name: 'Show newer' })).toBeNull();
+  });
+
+  it('opens at the record a link names, and drops the link once another is picked', async () => {
+    const all = history(1000);
+    renderList(all, linkTo('/drives', all[900]!));
+    await waitFor(() => expect(ids()[0]).toBe('900 (picked)'));
+    expect(screen.getByRole('status').textContent).toContain('id=900');
+
+    await pick(all[901]!, new Date(all[900]!.startedAt));
+    await waitFor(() => expect(ids()[1]).toBe('901 (picked)'));
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('shows the newest for a link that makes no sense', async () => {
+    renderList(history(3), '/drives?id=x&at=never');
+    await waitFor(() => expect(ids()).toEqual(['0', '1', '2']));
   });
 
   it('picks a day already listed without reading the list again', async () => {

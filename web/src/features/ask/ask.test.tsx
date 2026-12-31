@@ -16,6 +16,7 @@ import {
 } from '@testing-library/react';
 import { ApiError, type AskSettingsDto, type AskStepDto, api } from '../../api/client';
 import { AskPanel } from '../settings/AskPanel';
+import { AnswerText, plainAnswer } from './AnswerText';
 import { AnswerActions } from './AnswerActions';
 import { AskPage } from './AskPage';
 import { WAITING_LINES, waitingLine } from './Waiting';
@@ -53,6 +54,7 @@ const page = (settings: AskSettingsDto, over: Partial<Conversation> = {}) =>
   render(
     settings,
     <AskPage
+      vehicleId="v1"
       conversation={{
         turns: [],
         asking: null,
@@ -138,6 +140,18 @@ describe('AskPage', () => {
       expect(html).toContain(question);
       expect(asked).not.toContain(question);
       expect(docs).toContain(question);
+    }
+  });
+
+  it('opens on a welcome, then makes way for the conversation', () => {
+    const fresh = page(ON);
+    expect(fresh).toContain('What would you like to know?');
+    expect(fresh).not.toContain('New conversation');
+    for (const started of [{ asking: 'Q' }, { turns: [turn(1)] }]) {
+      const html = page(ON, started);
+      expect(html).not.toContain('What would you like to know?');
+      expect(html).toContain('New conversation');
+      expect(html.match(/<h1/g)).toHaveLength(1);
     }
   });
 
@@ -291,6 +305,24 @@ describe('AskPage', () => {
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
     expect(html).toContain('without looking up any data');
+  });
+});
+
+describe('AnswerText', () => {
+  const html = (text: string) => renderToStaticMarkup(<AnswerText text={text} />);
+
+  it('shows the bold, headings and bullets models write anyway', () => {
+    const text = '## Drives\n1. **Oct 4** - Home\n* one ** two\n- **a** and **b**';
+    expect(html(text)).toContain(
+      '<strong>Drives</strong>\n1. <strong>Oct 4</strong> - Home\n• one ** two\n• <strong>a</strong> and <strong>b</strong>',
+    );
+    expect(plainAnswer(text)).toBe('Drives\n1. Oct 4 - Home\n• one ** two\n• a and b');
+  });
+
+  it('never makes a link, an image or markup', () => {
+    const text = '**<img src=x>** [here](http://evil.example) ![x](http://evil.example/x)';
+    expect(html(text)).not.toMatch(/<(img|a)\b/);
+    expect(html(text)).toContain('[here](http://evil.example)');
   });
 });
 

@@ -3,15 +3,41 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { monthStart } from '../components/DayCalendar';
 import { groupByDay, localKey } from './drives';
 
 type Listed = { id: number; startedAt: string };
+
+/** A link to one record on the page that lists them. */
+export const linkTo = (page: string, record: Listed) =>
+  `${page}?${new URLSearchParams({ id: String(record.id), at: record.startedAt })}`;
+
+/**
+ * The record a link asked the page for (see `linkTo`), if one did, and
+ * `forget`, for when another is picked: the address would name the wrong one.
+ */
+export function useLinkedRecord() {
+  const [params, setParams] = useSearchParams();
+  // Kept, as it can say where the link was followed from.
+  const { state } = useLocation();
+  const id = Number(params.get('id'));
+  const startedAt = params.get('at') ?? '';
+  const linked: Listed | null =
+    Number.isInteger(id) && id > 0 && !Number.isNaN(Date.parse(startedAt))
+      ? { id, startedAt }
+      : null;
+  const forget = () => {
+    if (params.has('id')) setParams({}, { replace: true, state });
+  };
+  return { linked, forget };
+}
 
 const byStart = (item: { startedAt: string }) => item.startedAt;
 
@@ -38,6 +64,8 @@ export function useGoToDate<T extends Listed>(options: {
   dayOf?: (item: T) => string;
   /** The first month with records, if known. */
   earliest?: Date | null;
+  /** A record to open the list at from the start. */
+  linked?: Listed | null;
 }) {
   const dayOf = options.dayOf ?? byStart;
   const [month, setMonth] = useState(() => monthStart(new Date()));
@@ -60,9 +88,16 @@ export function useGoToDate<T extends Listed>(options: {
   );
 
   // The picked record, until the list shows it and has scrolled there.
-  const [revealId, setRevealId] = useState<number | null>(null);
+  const [revealId, setRevealId] = useState<number | null>(options.linked?.id ?? null);
   const clearReveal = useCallback(() => setRevealId(null), []);
   const { listed, jumpTo, onSelect, selected } = options;
+  // Opened just above it, so it heads the list. Listed to the millisecond.
+  const openAt = (record: Listed) => jumpTo(new Date(Date.parse(record.startedAt) + 1));
+  // Only as the page opens: after that, the list goes where it's told.
+  const openLinked = useEffectEvent(() => {
+    if (options.linked) openAt(options.linked);
+  });
+  useEffect(() => openLinked(), []);
 
   return {
     revealId,
@@ -77,10 +112,7 @@ export function useGoToDate<T extends Listed>(options: {
         if (!latest) return;
         onSelect(latest.id);
         setRevealId(latest.id);
-        // Opened just above it, so it heads the list. Listed to the millisecond.
-        if (!listed?.some((r) => r.id === latest.id)) {
-          jumpTo(new Date(Date.parse(latest.startedAt) + 1));
-        }
+        if (!listed?.some((r) => r.id === latest.id)) openAt(latest);
       },
       earliest: options.earliest,
       onOpen: () => {

@@ -23,7 +23,7 @@ interface CapturedChart {
 
 const { charts } = vi.hoisted(() => ({ charts: [] as CapturedChart[] }));
 
-vi.mock('../../components/TrendChart', () => ({
+vi.mock('./TrendChart', () => ({
   STACKED_AXIS_WIDTH: 48,
   TrendChart: (props: CapturedChart) => {
     charts.push(props);

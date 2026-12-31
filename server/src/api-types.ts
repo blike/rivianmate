@@ -1048,6 +1048,14 @@ export interface AskMessage {
 export interface AskSourceDto {
   label: string;
   result: Record<string, unknown>;
+  /** The drives or charges it lists, for the page to show and link to. The model isn't told these. */
+  activities?: AskActivitiesDto;
+}
+
+/** Which records a lookup listed, in the order of its rows. */
+export interface AskActivitiesDto {
+  kind: 'drive' | 'charge';
+  records: { id: number; startedAt: string }[];
 }
 
 /** Something done on the way to an answer, once it's finished. */
