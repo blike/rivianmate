@@ -33,7 +33,7 @@ RivianMate connects to:
 | [Nominatim](https://nominatim.org/) (OpenStreetMap) | Addresses for where drives start and end, and charges away from saved places; place search when saving a location | Yes      |
 | [Open-Meteo](https://open-meteo.com/)               | The weather on each drive                                                                                         | Yes      |
 | Discord or your Apprise server                      | Notifications, if you set them up                                                                                 | Yes      |
-| A language model you choose                         | Ask Gary, if you turn it on                                                                                       | Yes      |
+| A language model you choose                         | Ask Your Data, if you turn it on                                                                                  | Yes      |
 
 Choose address and weather lookups during setup, or later under **Settings → General → Outside
 services**:
@@ -46,9 +46,9 @@ services**:
 
 Neither sends your account, name or vehicle details. Place search runs only when you search.
 
-**[Ask Gary](./configuration/ask-gary.md)** is off until you choose a model under **Settings → Ask
-Gary**. It works with any OpenAI-compatible API, so the model can run on your own network.
-RivianMate sends it:
+**[Ask Your Data](./configuration/ask-your-data.md)** is off until you choose a model under
+**Settings → Ask Your Data**. It works with any OpenAI-compatible API, so the model can run on your
+own network. RivianMate sends it:
 
 - Your question, and the earlier questions and answers in the same conversation.
 - Today's date, and the first and last dates you have drives, charges and readings for.

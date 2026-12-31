@@ -14,7 +14,7 @@ import { MobileBar, NAV, Sidebar } from './components/AppNav';
 import { PageHeader } from './components/PageHeader';
 import { AskPage } from './features/ask/AskPage';
 import { useAskConversation } from './features/ask/conversation';
-import { ASK_NAME } from './features/ask/name';
+import { ASK_MENU_NAME } from './features/ask/name';
 import { ChargingPage } from './features/charging/ChargingPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
@@ -34,7 +34,7 @@ import { loadVehicleId, saveVehicleId, shownVehicleId } from './lib/vehicleChoic
 /** On its way: the order is home. Delivered, Overview's Vehicle section links to it. */
 const DELIVERY_NAV = { to: '/', label: 'Delivery', icon: <DeliveryIcon /> };
 
-const ASK_NAV = { to: '/ask', label: ASK_NAME, icon: <AskIcon /> };
+const ASK_NAV = { to: '/ask', label: ASK_MENU_NAME, icon: <AskIcon /> };
 
 export default function App() {
   const { data: status, isLoading, refetch } = useStatus();

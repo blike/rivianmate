@@ -1,9 +1,9 @@
 ---
-title: Ask Gary
+title: Ask Your Data
 description: Ask questions about your vehicle's data, answered by a model you choose.
 ---
 
-# Ask Gary
+# Ask Your Data
 
 Ask questions like "How does cold weather go with my efficiency?" and get an answer from your own
 data. It's off until you choose a model, which can run on your own network or with a service such as
@@ -11,8 +11,8 @@ ChatGPT, Claude or OpenRouter. It works for vehicles from your Rivian account, n
 
 ## What you can ask
 
-These examples are on the page too, under **Ask Gary** in the menu once it's on. Choose one or ask
-your own, with any dates you like, and follow up on the answers.
+These examples are on the page too, under **Ask** in the menu once it's on. Choose one or ask your
+own, with any dates you like, and follow up on the answers.
 
 **Drives**
 
@@ -61,20 +61,20 @@ Answers can be wrong. **Data used**, under each one, shows the figures the model
 
 ## Set it up
 
-1. Open **Settings → Ask Gary** and choose a **Service**. Its address is filled in where it's always
-   the same.
+1. Open **Settings → Ask Your Data** and choose a **Service**. Its address is filled in where it's
+   always the same.
 2. Paste an **API key** if the service needs one.
 3. Select **Show available models** and choose one, or type its name.
 4. Select **Test**. It checks that the model answers and can look things up, without sending vehicle
    data.
-5. Turn on **Show Ask Gary** and save. The page appears in the menu.
+5. Turn on **Show Ask Your Data** and save. The page appears in the menu as **Ask**.
 
 RivianMate only makes outgoing requests to the model's server. It doesn't need to be reachable from
 the internet, even with a cloud service.
 
 ## Places and names
 
-**Include places and names** in **Settings → Ask Gary** lets answers use where you drove and
+**Include places and names** in **Settings → Ask Your Data** lets answers use where you drove and
 charged, addresses, driver names and your vehicle's name.
 
 - It starts **on** for a model on your own network: an address such as `192.168.1.20`, `localhost`,

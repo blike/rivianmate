@@ -123,7 +123,7 @@ describe('AskPage', () => {
 
   it('offers examples until something is asked, the same ones as the docs', () => {
     const docs = readFileSync(
-      resolve(import.meta.dirname, '../../../../website/docs/configuration/ask-gary.md'),
+      resolve(import.meta.dirname, '../../../../website/docs/configuration/ask-your-data.md'),
       'utf8',
     );
     const [html, asked] = [page(ON), page(ON, { turns: [turn(1)] })];

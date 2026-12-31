@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** What Gary is up to while the model works. Only for fun: none of it is progress. */
+/** What to show while the model works. Only for fun: none of it is progress. */
 export const WAITING_LINES = [
   'Sketching it in the mud',
   'Checking the frunk',
