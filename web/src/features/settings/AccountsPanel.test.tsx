@@ -2,13 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  ApiError,
-  api,
-  type StatusResponse,
-  type TeslaMateSettingsDto,
-  type VehicleDto,
-} from '../../api/client';
+import { ApiError, api, type StatusResponse, type TeslaMateSettingsDto } from '../../api/client';
 import { vehicle } from '../../testing/fixtures';
 import { GeneralSection } from './GeneralSection';
 
@@ -33,15 +27,12 @@ const teslamate: TeslaMateSettingsDto = {
   vehicles: [],
 };
 
-function renderGeneral(overrides: { vehicles?: VehicleDto[]; rivianConnected?: boolean } = {}) {
+function renderGeneral(overrides: Partial<StatusResponse> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
-  client.setQueryData(['vehicles'], overrides.vehicles ?? [vehicle]);
-  client.setQueryData(['status'], {
-    ...status,
-    rivianConnected: overrides.rivianConnected ?? true,
-  });
+  client.setQueryData(['vehicles'], [vehicle]);
+  client.setQueryData(['status'], { ...status, ...overrides });
   client.setQueryData(['units'], { distance: 'mi', temperature: 'F' });
   client.setQueryData(['chargingSettings'], { currency: 'USD' });
   client.setQueryData(['lookups'], { addresses: true, weather: true });
@@ -54,14 +45,14 @@ function renderGeneral(overrides: { vehicles?: VehicleDto[]; rivianConnected?: b
 }
 
 const refreshButton = () =>
-  screen.getByRole('button', { name: 'Refresh names' }) as HTMLButtonElement;
+  screen.getByRole('button', { name: 'Refresh vehicle names' }) as HTMLButtonElement;
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-describe('GeneralSection vehicle name refresh', () => {
+describe('AccountsPanel vehicle name refresh', () => {
   it('refreshes the list after Rivian reports a changed name', async () => {
     const refresh = vi.spyOn(api, 'refreshVehicleNames').mockResolvedValue({ updated: 1 });
     const reload = vi.spyOn(api, 'vehicles').mockResolvedValue([{ ...vehicle, name: 'Renamed' }]);
@@ -118,22 +109,14 @@ describe('GeneralSection vehicle name refresh', () => {
     expect(refreshButton().disabled).toBe(false);
   });
 
-  it('disables refreshing when Rivian is not connected, and hides it without Rivian vehicles', () => {
-    const { unmount } = renderGeneral({ rivianConnected: false });
-    expect(refreshButton().disabled).toBe(true);
-    expect(screen.getByText('Connect your Rivian account to refresh vehicle names.')).toBeTruthy();
-    unmount();
+  it('offers Reconnect instead when Rivian has signed out', () => {
+    renderGeneral({ rivianConnected: false, rivianAuthState: 'unauthenticated' });
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh vehicle names' })).toBeNull();
+  });
 
-    const tesla = {
-      ...vehicle,
-      id: 'tm-1',
-      vin: '5YJ',
-      name: 'Model Y',
-      make: 'Tesla',
-      model: 'Model 3',
-      source: 'teslamate',
-    } as VehicleDto;
-    renderGeneral({ vehicles: [tesla] });
-    expect(screen.queryByRole('button', { name: 'Refresh names' })).toBeNull();
+  it('has nothing to refresh with only TeslaMate connected', () => {
+    renderGeneral({ rivianConnected: false, rivianEmail: null, teslamateConfigured: true });
+    expect(screen.queryByRole('button', { name: 'Refresh vehicle names' })).toBeNull();
   });
 });

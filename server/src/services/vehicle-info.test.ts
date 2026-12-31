@@ -185,7 +185,7 @@ describe('VehicleMonitor.refreshVehicleInfo', () => {
       return { vehicles: [userVehicle('v1', 'New')] };
     });
 
-    const inflight = monitor.refreshVehicleInfo(1);
+    const inflight = monitor.refreshVehicleInfo();
     Object.assign(monitor, { generation: 2 });
     release();
     await expect(inflight).resolves.toEqual({ ok: false, error: 'not_connected' });

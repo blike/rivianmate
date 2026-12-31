@@ -172,6 +172,7 @@ describe.skipIf(!url)('navigation fixes through the monitor', () => {
 
   it('updates a renamed vehicle in the database without touching its history', async () => {
     await handle.db.update(vehicles).set({ name: 'Old' });
+    monitor.getVehicles()[0]!.name = 'Old';
     const [drive] = await handle.db
       .insert(drives)
       .values({ vehicleId: 'v1', startedAt: new Date(Date.now() - 600_000) })
