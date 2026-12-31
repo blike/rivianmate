@@ -29,7 +29,7 @@ function Source(props: { source: AskSourceDto }) {
       <h4 className="font-medium text-(--text-primary)">{view.title}</h4>
       {view.units && <p className="mt-0.5 text-(--text-muted)">{view.units}</p>}
       {view.figures.length > 0 && (
-        <dl className="mt-2 grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
+        <dl className="mt-2 grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1">
           {view.figures.map(([label, value]) => (
             <div key={label} className="contents">
               <dt>{label}</dt>
