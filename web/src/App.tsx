@@ -29,6 +29,7 @@ import { OutsideServicesPage } from './features/auth/OutsideServicesPage';
 import { SetupPage } from './features/auth/SetupPage';
 import { AwaitingDeliveryPage, DeliveryPage } from './features/orders/OrderPages';
 import { modelName } from './features/orders/journey';
+import { loadVehicleId, saveVehicleId, shownVehicleId } from './lib/vehicleChoice';
 
 /** On its way: the order is home. Delivered, Overview's Vehicle section links to it. */
 const DELIVERY_NAV = { to: '/', label: 'Delivery', icon: <DeliveryIcon /> };
@@ -85,8 +86,9 @@ function Shell() {
   const { data: vehicles, isPending: vehiclesPending } = useVehicles();
   // Wait for units too, so values don't re-render from the default units.
   const { isPending: unitsPending } = useUnitPreferences();
-  const [selectedId, setSelectedId] = useState<string | undefined>();
-  const vehicleId = selectedId ?? vehicles?.[0]?.id;
+  // The vehicle last picked in this browser, if the account still lists it.
+  const [selectedId, setSelectedId] = useState(loadVehicleId);
+  const vehicleId = shownVehicleId(vehicles, selectedId);
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   useLiveState(vehicleId);
   const { data: status } = useStatus();
@@ -102,7 +104,10 @@ function Shell() {
   const nav = {
     vehicles,
     vehicleId,
-    onSelectVehicle: setSelectedId,
+    onSelectVehicle: (id: string) => {
+      setSelectedId(id);
+      saveVehicleId(id);
+    },
     items: !vehicleId ? [DELIVERY_NAV] : canAsk && askSettings?.enabled ? [...NAV, ASK_NAV] : NAV,
     pending: !vehicleId && waiting ? { name: modelName(waiting), detail: 'On its way' } : undefined,
   };

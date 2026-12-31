@@ -1,5 +1,85 @@
 # Changelog
 
+## v0.14.0 — 2026-12-30
+
+This update brings **Gear Guard status** and **more detailed Grafana dashboards**, and fixes
+**missing energy on charges that pause or resume** and **impossible top speeds**.
+
+### What's new
+
+#### Gear Guard status
+
+- The Dashboard now shows whether Gear Guard is armed (locked and watching), on standby (on, but
+  unlocked) or off, once your vehicle reports it.
+- The vehicle summary API has it too, as `gearGuard`.
+- The old Gear Guard row showed whether the R1T's gear tunnel cable was locked. It's now called
+  **Gear Guard cable** and only appears on the R1T.
+
+#### Grafana dashboards
+
+- **Drives** charts your efficiency over time, with MPGe and the mpg a gas car would need to cost
+  the same per mile. Set your own gas and electricity prices at the top.
+- **Drive Details** and **Charge Details** chart the battery pack's temperature.
+- **Drives**, **Drive Details** and **Drive Stats** show your average moving speed, and drives use
+  the place names you navigated to.
+- **Vehicle Health** adds the liftgate, rear glass, seat heating and ventilation, Gear Guard's
+  status, and whether the cold is limiting power or range.
+- **Vampire Drain** charts the battery lost each time you parked.
+
+### Improvements
+
+- RivianMate opens on the vehicle you last picked, and History on the period you last picked. Each
+  browser remembers its own.
+- Charges away from your saved places now show an address instead of "—". This uses the address
+  lookups you can turn off under **Settings → General → Outside services**. See the privacy note
+  below.
+- When you connect your Rivian account, the verification step no longer assumes your code was
+  emailed. It can also come from an authenticator app.
+
+### Fixes
+
+#### Charges that pause or resume
+
+- A charge that stopped with an error and resumed seconds later could show only part of its energy.
+- Raising the charge limit after a charge finished, without unplugging, recorded a second charge
+  with no energy, power curve or breakdown.
+
+Charges already recorded aren't corrected.
+
+#### Other fixes
+
+- A drive's top speed could come from one bad reading, such as 536 mph. Readings over 150 mph are
+  now ignored, which also corrects drives you already have.
+- Importing from ElectraFi or Rivian Roamer could place a vehicle at 0,0, off the coast of Africa,
+  and add thousands of miles to a drive. If this affected you, undo the import and run it again.
+- The Dashboard's charge limit line was drawn in the wrong place when the limit was near either end
+  of the battery bar.
+- Grafana's Vampire Drain counted driving as battery lost while parked, so its rate was far too
+  high.
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+**If you use the Grafana dashboards,** import them again from `contrib/grafana/` to get the changes.
+
+**Privacy:** with address lookups on, RivianMate now sends OpenStreetMap the locations of charges it
+recorded away from your saved places, including past ones without a name. To prevent this, turn
+address lookups off before you update.
+
+#### Pull requests
+
+#141 #142 #143 #144 #146 #147 #148 #149 #150 #152 #153 #154 #161 #165 #166
+
+### Thanks
+
+@dmwahl @edasque @MrSerious0 @tahoe9813 @wrightbuilt
+
+**Full Changelog**:
+[https://github.com/blike/rivianmate/compare/v0.13.0...v0.14.0](https://github.com/blike/rivianmate/compare/v0.13.0...v0.14.0)
+
 ## v0.13.0 — 2026-12-09
 
 This update brings **API keys and a read-only API** for dashboards, home automation and scripts, and
