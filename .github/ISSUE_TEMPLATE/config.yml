@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/blike/rivianmate/security/advisories/new
     about: Report vulnerabilities privately, not as a public issue.
   - name: Setup and usage
-    url: https://github.com/blike/rivianmate#quick-start
-    about: Installation, configuration, and updating are covered in the README.
+    url: https://rivianmate.org/docs/intro
+    about: Installation, configuration, and updating are covered in the documentation.

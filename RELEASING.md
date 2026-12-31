@@ -38,7 +38,8 @@
 
 Release tags should never be moved after publication. Pushes to `main` publish `edge` and the commit
 SHA, never `latest`. Choose the deployment version in `docker-compose.yml` with the image tag (see
-the README); no version environment variable is needed.
+[Image tags](https://rivianmate.org/docs/installation/docker#image-tags)); no version environment
+variable is needed.
 
 Before deployment, back up Postgres and preserve `APP_SECRET`. Do not roll back only the image
 across database migrations; restore the matching database backup as well. Check `/api/status` and

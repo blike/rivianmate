@@ -15,9 +15,9 @@ change:
 - **Gentle on Rivian.** Requests go through a shared governor that spaces them out and backs off
   when rate limited. New features should reuse data already received, prefer the WebSocket
   subscriptions over polling, and never poll tightly.
-- **Private by default.** Nothing leaves the user's server except the outbound requests the README
-  lists. Don't log tokens, passwords, VINs, or precise locations, and don't add telemetry or
-  third-party services.
+- **Private by default.** Nothing leaves the user's server except the outbound requests listed under
+  [Privacy & security](https://rivianmate.org/docs/privacy-security#outside-services). Don't log
+  tokens, passwords, VINs, or precise locations, and don't add telemetry or third-party services.
 
 ## Setting up
 
@@ -106,6 +106,17 @@ data: add columns with defaults or as nullable, and backfill in the migration wh
   on their own.
 - User-facing changes get a line in [CHANGELOG.md](CHANGELOG.md) at release time; mention them in
   the pull request.
+
+## AI-assisted contributions
+
+RivianMate is developed with assistance from AI coding tools. All contributions, whether AI-assisted
+or manually written, are held to the same standards for code quality, correctness, and
+maintainability.
+
+Contributors are expected to understand, test, and take responsibility for the code they submit.
+AI-generated changes should be reviewed and validated before submission.
+
+Project maintainers review contributions and remain responsible for changes merged into the project.
 
 ## Reporting bugs and asking for features
 
