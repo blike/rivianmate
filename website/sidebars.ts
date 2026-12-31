@@ -35,7 +35,12 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       collapsed: false,
       label: 'Integrations',
-      items: ['integrations/overview', 'integrations/api', 'integrations/grafana'],
+      items: [
+        'integrations/overview',
+        'integrations/api',
+        'integrations/grafana',
+        'integrations/teslamate',
+      ],
     },
     {
       type: 'category',

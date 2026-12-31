@@ -13,6 +13,7 @@ of a homelab without any plugins.
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | [API](./api.md)                                          | Read-only JSON vehicle summaries with API keys, for Homepage widgets and scripts       |
 | [Grafana](./grafana.md)                                  | Fifteen ready-made dashboards: battery health, vampire drain, charging curves and more |
+| [TeslaMate](./teslamate.md)                              | Your Teslas in the same dashboard, read from TeslaMate's database                      |
 | [Discord and Apprise](../configuration/notifications.md) | Alerts to almost any messaging service                                                 |
 
 Made something else? Share it on the [community projects](../community/projects.md) page.

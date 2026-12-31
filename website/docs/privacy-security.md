@@ -26,14 +26,15 @@ RivianMate is built to keep your vehicle data under your control.
 
 RivianMate connects to:
 
-| Service                                             | Why                                                                                                               | Optional |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------- |
-| Rivian                                              | Vehicle data and sign-in                                                                                          | No       |
-| [OpenFreeMap](https://openfreemap.org/)             | Map tiles, loaded by your browser                                                                                 | No       |
-| [Nominatim](https://nominatim.org/) (OpenStreetMap) | Addresses for where drives start and end, and charges away from saved places; place search when saving a location | Yes      |
-| [Open-Meteo](https://open-meteo.com/)               | The weather on each drive                                                                                         | Yes      |
-| Discord or your Apprise server                      | Notifications, if you set them up                                                                                 | Yes      |
-| A language model you choose                         | AI Assistant, if you turn it on                                                                                   | Yes      |
+| Service                                                | Why                                                                                                               | Optional |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | -------- |
+| Rivian                                                 | Vehicle data and sign-in                                                                                          | No       |
+| [OpenFreeMap](https://openfreemap.org/)                | Map tiles, loaded by your browser                                                                                 | No       |
+| [Nominatim](https://nominatim.org/) (OpenStreetMap)    | Addresses for where drives start and end, and charges away from saved places; place search when saving a location | Yes      |
+| [Open-Meteo](https://open-meteo.com/)                  | The weather on each drive                                                                                         | Yes      |
+| Your [TeslaMate](./integrations/teslamate.md) database | Tesla vehicles, read-only, if you add one                                                                         | Yes      |
+| Discord or your Apprise server                         | Notifications, if you set them up                                                                                 | Yes      |
+| A language model you choose                            | AI Assistant, if you turn it on                                                                                   | Yes      |
 
 Choose address and weather lookups during setup, or later under **Settings → General → Outside
 services**:
