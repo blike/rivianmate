@@ -8,7 +8,7 @@
 import { setImmediate } from 'node:timers/promises';
 import { and, asc, desc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { UnitPreferences } from '../../api-types.js';
+import type { AskActivitiesDto, UnitPreferences } from '../../api-types.js';
 import type { Db } from '../../db/client.js';
 import { chargingSessions, drives, savedLocations, vehicles, wallboxes } from '../../db/schema.js';
 import { RVM_PARKED_ENERGY } from '../../rivian/parallax/index.js';
@@ -31,6 +31,7 @@ import {
 } from '../state-history.js';
 import {
   AskToolError,
+  CHARGE_SORTS,
   DRIVE_SORTS,
   type ChargeFacts,
   type DateRange,
@@ -43,6 +44,7 @@ import {
   driveStats,
   filterCharges,
   filterDrives,
+  listCharges,
   listDrives,
   localCalendar,
   modeShares,
@@ -69,12 +71,21 @@ export interface ToolContext {
   personal: boolean;
 }
 
+/** A lookup's result, with the records it lists for the page alone. */
+class Listing {
+  constructor(
+    readonly result: object,
+    readonly activities: AskActivitiesDto,
+  ) {}
+}
+
 interface AskTool {
   /** What the page calls it when showing what an answer used. */
   label: string;
   description: string;
   parameters: z.ZodType;
-  run(ctx: ToolContext, args: unknown): Promise<unknown>;
+  /** What to tell the model; in a Listing, also what only the page is told. */
+  run(ctx: ToolContext, args: unknown): Promise<object>;
 }
 
 const isDate = (value: string) => {
@@ -94,7 +105,7 @@ function tool<S extends z.ZodType>(definition: {
   label: string;
   description: string;
   parameters: S;
-  run(ctx: ToolContext, args: z.output<S>): Promise<unknown>;
+  run(ctx: ToolContext, args: z.output<S>): Promise<object>;
 }): AskTool {
   return {
     ...definition,
@@ -219,7 +230,7 @@ async function driveRows(
   const modes = (
     await changesBetween(ctx.db, ctx.vehicleId, ['driveMode'], bounds.from, bounds.to)
   ).flatMap((c) => (typeof c.value === 'string' ? [{ at: c.at, mode: c.value }] : []));
-  const facts = rows.map(({ id: _id, driveMode, ...row }) => ({
+  const facts = rows.map(({ driveMode, ...row }) => ({
     ...row,
     modes: modeShares({ ...row, driveMode }, modes),
     batteryCapacityKwh: row.batteryCapacityKwh ?? latestCapacity,
@@ -286,6 +297,7 @@ async function chargeRows(ctx: ToolContext, wanted: DateRange): Promise<ChargeFa
       row.cost == null ? estimateCost(energyKwh, sessionRate(place, locations)) : null;
     const hasCost = row.cost != null || estimated != null;
     return {
+      id: row.id,
       startedAt: row.startedAt,
       energyKwh,
       energyEstimated: row.energyKwh == null && energyKwh != null,
@@ -479,6 +491,10 @@ function onlyThose(args: DriveFilter & { place?: string; min_distance?: number }
   return parts.length ? { only_those: parts.join(', ') } : {};
 }
 
+/** How a lookup was grouped, as two of the same data can differ only in that. */
+const groupedBy = (group: string) =>
+  group === 'none' ? {} : { grouped_by: group.replaceAll('_', ' ') };
+
 /** The lookups, with the places and names in them or without. */
 const buildTools = (personal: boolean) =>
   ({
@@ -500,6 +516,7 @@ const buildTools = (personal: boolean) =>
         const rows = filterDrives(await driveRows(ctx, args, true), args as DriveFilter);
         return {
           ...onlyThose(args as DriveFilter),
+          ...groupedBy(args.group_by),
           ...driveStats(rows, { from, to }, args.group_by, ctx.units, localCalendar(ctx.timeZone)),
         };
       },
@@ -524,17 +541,21 @@ const buildTools = (personal: boolean) =>
         checkRange(args);
         const { from, to } = args;
         const rows = filterDrives(await driveRows(ctx, args, true), args as DriveFilter);
-        return {
-          ...onlyThose(args as DriveFilter & { min_distance: number }),
-          order: args.sort.replaceAll('_', ' '),
-          ...listDrives(
-            rows,
-            { from, to },
-            { sort: args.sort, minDistance: args.min_distance, limit: args.limit },
-            ctx.units,
-            localCalendar(ctx.timeZone),
-          ),
-        };
+        const { records, result } = listDrives(
+          rows,
+          { from, to },
+          { sort: args.sort, minDistance: args.min_distance, limit: args.limit },
+          ctx.units,
+          localCalendar(ctx.timeZone),
+        );
+        return new Listing(
+          {
+            ...onlyThose(args as DriveFilter & { min_distance: number }),
+            order: args.sort.replaceAll('_', ' '),
+            ...result,
+          },
+          { kind: 'drive', records },
+        );
       },
     }),
     charging_stats: tool({
@@ -553,8 +574,40 @@ const buildTools = (personal: boolean) =>
         const rows = filterCharges(await chargeRows(ctx, args), (args as { place?: string }).place);
         return {
           ...onlyThose(args as { place?: string }),
+          ...groupedBy(args.group_by),
           ...chargingStats(rows, { from, to }, args.group_by, localCalendar(ctx.timeZone)),
         };
+      },
+    }),
+    list_charges: tool({
+      label: 'Charges',
+      description:
+        'Individual charges in a date range, in the order asked for. Each has its energy added, its cost and whether it was at home. Use it for the latest, biggest or most expensive charge.' +
+        (personal ? ' Also has where each was, and when.' : ''),
+      parameters: z.strictObject({
+        ...range,
+        ...(personal ? placeFilter : {}),
+        sort: z.enum(CHARGE_SORTS).default('newest'),
+        limit: z.number().int().min(1).max(50).default(10),
+      }),
+      run: async (ctx, args) => {
+        checkRange(args);
+        const { from, to, sort, limit } = args;
+        const rows = filterCharges(await chargeRows(ctx, args), (args as { place?: string }).place);
+        const { records, result } = listCharges(
+          rows,
+          { from, to },
+          { sort, limit },
+          localCalendar(ctx.timeZone),
+        );
+        return new Listing(
+          {
+            ...onlyThose(args as { place?: string }),
+            order: sort.replaceAll('_', ' '),
+            ...result,
+          },
+          { kind: 'charge', records },
+        );
       },
     }),
     vehicle_status: tool({
@@ -658,11 +711,17 @@ export function readOnly<T>(db: Db, work: (db: Db) => Promise<T>): Promise<T> {
 }
 
 /** Runs a lookup by name; what went wrong is worded for the model to correct. */
-export async function runTool(ctx: ToolContext, name: string, args: unknown): Promise<unknown> {
+export async function runTool(
+  ctx: ToolContext,
+  name: string,
+  args: unknown,
+): Promise<{ result: object; activities?: AskActivitiesDto }> {
   if (!isToolName(name)) throw new AskToolError(`There is no function called "${name}"`);
   const chosen: AskTool = toolsFor(ctx.personal)[name];
   try {
-    return await readOnly(ctx.db, (db) => chosen.run({ ...ctx, db }, args));
+    const found = await readOnly(ctx.db, (db) => chosen.run({ ...ctx, db }, args));
+    if (!(found instanceof Listing)) return { result: found };
+    return { result: found.result, activities: found.activities };
   } catch (err) {
     if (err instanceof z.ZodError) {
       throw new AskToolError(

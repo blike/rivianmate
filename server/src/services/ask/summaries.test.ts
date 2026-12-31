@@ -7,6 +7,7 @@ import {
   driveStats,
   filterCharges,
   filterDrives,
+  listCharges,
   listDrives,
   localCalendar,
   modeShares,
@@ -20,6 +21,7 @@ const NEW_YORK = localCalendar('America/New_York');
 const NOVEMBER = { from: '2026-11-01', to: '2026-11-30' };
 
 const drive = (startedAt: string, over: Partial<DriveFacts> = {}): DriveFacts => ({
+  id: 1,
   startedAt: new Date(startedAt),
   endedAt: new Date(Date.parse(startedAt) + 30 * 60_000),
   distanceKm: 16.09344,
@@ -34,6 +36,7 @@ const drive = (startedAt: string, over: Partial<DriveFacts> = {}): DriveFacts =>
 });
 
 const charge = (startedAt: string, over: Partial<ChargeFacts> = {}): ChargeFacts => ({
+  id: 1,
   startedAt: new Date(startedAt),
   energyKwh: 20,
   energyEstimated: false,
@@ -142,7 +145,7 @@ describe('driveStats', () => {
       drives_with_efficiency: 1,
     });
     const options = { sort: 'least_efficient', minDistance: 0, limit: 5 } as const;
-    expect(listDrives(rows, NOVEMBER, options, MILES, NEW_YORK).drives).toHaveLength(1);
+    expect(listDrives(rows, NOVEMBER, options, MILES, NEW_YORK).result.drives).toHaveLength(1);
     const unknown = [drive('2026-11-05T15:00:00Z', { endBattery: null })];
     expect(
       driveStats(unknown, NOVEMBER, 'none', MILES, NEW_YORK).groups[0]!.energy_used,
@@ -185,7 +188,7 @@ describe('driveStats', () => {
       { group: 'Conserve', drives: 1, distance: 9, minutes: 27, efficiency: null },
     ]);
     const options = { sort: 'newest', minDistance: 0, limit: 1 } as const;
-    expect(listDrives(rows, NOVEMBER, options, MILES, NEW_YORK).drives[0]!.drive_mode).toBe(
+    expect(listDrives(rows, NOVEMBER, options, MILES, NEW_YORK).result.drives[0]!.drive_mode).toBe(
       'All-Purpose + Conserve',
     );
   });
@@ -208,7 +211,7 @@ describe('driveStats', () => {
       drives_with_elevation: 3,
     });
     const options = { sort: 'most_climbing', minDistance: 0, limit: 5 } as const;
-    const listed = listDrives(rows, NOVEMBER, options, KM, NEW_YORK);
+    const listed = listDrives(rows, NOVEMBER, options, KM, NEW_YORK).result;
     expect(listed.drives.map((d) => d.elevation_climbed)).toEqual([100, 50, 10]);
     expect(listed.units.elevation).toBe('m');
   });
@@ -249,6 +252,48 @@ describe('driveStats', () => {
   });
 });
 
+describe('listCharges', () => {
+  const rows = [
+    charge('2026-11-05T15:00:00Z', { id: 7, energyKwh: 60, cost: 9, currency: 'USD' }),
+    charge('2026-11-06T15:00:00Z', {
+      id: 8,
+      energyKwh: 30,
+      estimatedCost: 12,
+      currency: 'USD',
+      isHome: false,
+    }),
+    charge('2026-11-07T15:00:00Z', { id: 9, energyKwh: null }),
+    charge('2026-12-20T15:00:00Z', { id: 10 }),
+  ];
+  const list = (sort: 'newest' | 'oldest' | 'most_energy' | 'most_expensive', from = rows) =>
+    listCharges(from, NOVEMBER, { sort, limit: 2 }, NEW_YORK);
+
+  it('sorts and limits, and names the records apart from the result', () => {
+    const { records, result } = list('newest');
+    expect(records).toEqual([
+      { id: 9, startedAt: '2026-11-07T15:00:00.000Z' },
+      { id: 8, startedAt: '2026-11-06T15:00:00.000Z' },
+    ]);
+    expect(result.matching_charges).toBe(3);
+    expect(result.charges[1]).toMatchObject({
+      home_or_away: 'away',
+      cost: 12,
+      cost_is_estimate: true,
+    });
+    expect(result.charges[1]).not.toHaveProperty('id');
+    expect(result.charges[1]).not.toHaveProperty('start_time');
+    expect(list('oldest').records.map((r) => r.id)).toEqual([7, 8]);
+  });
+
+  it('ranks only charges with the figure, and never costs across currencies', () => {
+    expect(list('most_energy').records.map((r) => r.id)).toEqual([7, 8]);
+    expect(list('most_energy').result.matching_charges).toBe(2);
+    expect(list('most_expensive').records.map((r) => r.id)).toEqual([8, 7]);
+    const abroad = charge('2026-11-08T15:00:00Z', { cost: 90, currency: 'SEK' });
+    expect(() => list('most_expensive', [...rows, abroad])).toThrow('different currencies');
+  });
+});
+
 describe('listDrives', () => {
   const rows = [
     drive('2026-11-05T12:00:00Z', { endBattery: 70 }),
@@ -256,7 +301,7 @@ describe('listDrives', () => {
     drive('2026-11-07T23:30:00Z', { endBattery: 80 }),
   ];
   const list = (sort: 'newest' | 'longest' | 'least_efficient', units: typeof MILES | typeof KM) =>
-    listDrives(rows, NOVEMBER, { sort, minDistance: 0, limit: 2 }, units, NEW_YORK);
+    listDrives(rows, NOVEMBER, { sort, minDistance: 0, limit: 2 }, units, NEW_YORK).result;
 
   it('sorts, limits and says how many there were', () => {
     expect(list('newest', MILES)).toMatchObject({

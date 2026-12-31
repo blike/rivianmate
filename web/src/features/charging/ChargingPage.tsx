@@ -9,17 +9,18 @@ import {
   useVehicleState,
 } from '../../api/hooks';
 import { AddToTrip } from '../../components/AddToTrip';
+import { BackToAsk } from '../../components/BackToAsk';
 import { DayCalendar } from '../../components/DayCalendar';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScope, SkeletonRows } from '../../components/LoadingState';
 import { LoadOlder } from '../../components/LoadOlder';
 import { Panel } from '../../components/Panel';
 import { lastChargedTo } from '../../lib/charging';
-import { useGoToDate } from '../../lib/goToDate';
+import { useGoToDate, useLinkedRecord } from '../../lib/goToDate';
 import { isChargingLive, liveCharge } from '../../lib/liveCharge';
 import { sv } from '../../lib/state';
 import { PackTempSection } from '../../components/PackTempSection';
-import { CurveChart } from './CurveChart';
+import { CurveChart } from '../../components/CurveChart';
 import { EnergySplit } from './EnergySplit';
 import { LiveCard } from './LiveCard';
 import { SessionCard } from './SessionCard';
@@ -70,7 +71,12 @@ export function ChargingPage(props: { vehicleId: string }) {
   const liveExpected =
     live === undefined && sv(state, 'chargerStatus') === 'chrgr_sts_connected_charging';
 
-  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  const { linked, forget } = useLinkedRecord();
+  const [selectedSessionId, setSelected] = useState(linked?.id ?? null);
+  const setSelectedSessionId = (id: number | null) => {
+    setSelected(id);
+    forget();
+  };
   const session = sessions?.find((s) => s.id === selectedSessionId) ?? sessions?.[0];
 
   // Going to a date: a calendar of the month with each day's sessions, by
@@ -85,6 +91,7 @@ export function ChargingPage(props: { vehicleId: string }) {
     onSelect: setSelectedSessionId,
     dayOf: chargeStart,
     earliest: coverage?.since ? new Date(coverage.since) : null,
+    linked,
   });
   const calendar = <DayCalendar noun="session" {...goTo.calendar} />;
   const showingOpen = session != null && !session.endedAt && session.id === sessions?.[0]?.id;
@@ -125,6 +132,7 @@ export function ChargingPage(props: { vehicleId: string }) {
 
   return (
     <>
+      <BackToAsk />
       {/* Until the list shows beside the details, the calendar sits at the header's
           right, so the picker has the width. */}
       <PageHeader title="Charging" action={<div className="lg:hidden">{calendar}</div>} />

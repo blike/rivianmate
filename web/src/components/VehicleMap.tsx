@@ -2,6 +2,7 @@ import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, LngLatBoundsLike, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadMaplibre } from '../lib/maplibre';
+import { RouteSketch } from './RouteSketch';
 import { MAP_THEME, themedStyle } from '../lib/mapStyle';
 
 export const MAP_HEIGHT = '20rem';
@@ -203,6 +204,13 @@ function framing(props: {
   return routeBounds([...(props.trail ?? []), ...(props.trips ?? []).flat(), ...plan]);
 }
 
+/** Whether the browser can draw a map at all: it gives this up after its graphics crash. */
+function hasWebGL(): boolean {
+  const context = document.createElement('canvas').getContext('webgl2');
+  context?.getExtension('WEBGL_lose_context')?.loseContext();
+  return context != null;
+}
+
 export function VehicleMap(props: {
   lat: number;
   lon: number;
@@ -229,6 +237,7 @@ export function VehicleMap(props: {
   const stopMarkersRef = useRef<Marker[]>([]);
   const maplibreRef = useRef<Awaited<ReturnType<typeof loadMaplibre>> | null>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<'graphics' | 'loading' | null>(null);
 
   // The latest props, readable from the one-time map setup below.
   const latest = useRef(props);
@@ -244,7 +253,7 @@ export function VehicleMap(props: {
     let map: MapLibreMap | undefined;
     let observer: ResizeObserver | undefined;
 
-    void loadMaplibre().then((maplibre) => {
+    const start = (maplibre: Awaited<ReturnType<typeof loadMaplibre>>) => {
       if (cancelled) return;
       maplibreRef.current = maplibre;
       const { lat, lon } = latest.current;
@@ -291,7 +300,22 @@ export function VehicleMap(props: {
       });
       observer.observe(container);
       mapRef.current = map;
-    });
+    };
+    // Left alone, either failure is an empty box that says nothing.
+    loadMaplibre().then(
+      (maplibre) => {
+        try {
+          start(maplibre);
+        } catch (err) {
+          console.error('The map could not start', err);
+          setFailed(hasWebGL() ? 'loading' : 'graphics');
+        }
+      },
+      (err: unknown) => {
+        console.error('The map could not be loaded', err);
+        if (!cancelled) setFailed('loading');
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -456,6 +480,21 @@ export function VehicleMap(props: {
     if (route) map.fitBounds(route, { ...FIT, duration: 0 });
   }, [planKey, ready]);
 
+  if (failed) {
+    return (
+      <div
+        className="rm-map flex flex-col items-center gap-3 p-4"
+        style={{ height: props.height ?? MAP_HEIGHT, width: '100%' }}
+      >
+        <RouteSketch trail={props.trail ?? []} />
+        <p role="status" className="my-auto text-center text-xs text-(--text-muted)">
+          {failed === 'graphics'
+            ? 'Your browser’s graphics acceleration is off, and the map needs it. Quitting and reopening the browser often brings it back.'
+            : 'The map couldn’t load. Reload the page to try again.'}
+        </p>
+      </div>
+    );
+  }
   return (
     <div
       ref={containerRef}

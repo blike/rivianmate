@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAskSettings } from '../../api/hooks';
+import { AskIcon } from '../../components/AppIcons';
 import { PageHeader } from '../../components/PageHeader';
 import { Composer } from './Composer';
 import type { AskConversation } from './conversation';
@@ -14,7 +15,7 @@ import { useFollow } from './useFollow';
 const settingsLink = '/settings?section=ask';
 
 /** Questions about the vehicle's data, and their answers. */
-export function AskPage(props: { conversation: AskConversation }) {
+export function AskPage(props: { vehicleId: string; conversation: AskConversation }) {
   const { data: settings, isPending, isError } = useAskSettings();
   const { turns, asking, askedAt, live, failed, send, stop, clear } = props.conversation;
   const [draft, setDraft] = useState('');
@@ -78,34 +79,41 @@ export function AskPage(props: { conversation: AskConversation }) {
 
   return (
     <div data-fill-page className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
-      {/* Takes in the page's own top padding, so it doesn't move at all as the page scrolls. */}
-      <div className="sticky top-0 z-10 mb-6 border-b border-(--hairline) bg-(--surface-0) py-3 lg:-mt-8 lg:pt-8 [&>header]:mb-0">
-        <PageHeader
-          title={ASK_NAME}
-          action={
-            (turns.length > 0 || failed) && (
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={asking != null}
-                onClick={clear}
-              >
-                New conversation
-              </button>
-            )
-          }
-        />
-      </div>
-
-      {fresh && (
-        <div className="my-auto pb-8">
-          <h2 className="text-center text-xl font-semibold">What would you like to know?</h2>
-          <p className="mt-2 text-center text-sm text-(--text-secondary)">
-            Ask anything about your vehicle’s data, with any dates you like, and follow up on the
-            answers.
-          </p>
+      {fresh ? (
+        <div className="auth-enter my-auto py-4">
+          <div className="relative flex flex-col items-center text-center">
+            <div aria-hidden className="ask-glow" />
+            <span
+              aria-hidden
+              className="relative flex size-16 items-center justify-center rounded-2xl border border-(--border) bg-(--surface-1) text-(--text-primary) shadow-lg [&_svg]:size-10"
+            >
+              <AskIcon bar="var(--accent)" />
+            </span>
+            <h1 className="eyebrow relative mt-5">{ASK_NAME}</h1>
+            <p className="relative mt-2 text-3xl leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-[2.75rem]">
+              What would you like to know?
+            </p>
+            <p className="relative mt-3 max-w-md text-sm text-balance text-(--text-secondary) sm:text-base">
+              Explore your drives, charging, battery and more. Ask in your own words, then follow
+              up.
+            </p>
+          </div>
           <Examples personal={settings.includePersonal} onChoose={submit} />
         </div>
+      ) : (
+        // One slim line, to leave the screen to the conversation. It takes in the
+        // page's own top padding, so it doesn't move at all as the page scrolls.
+        <header className="sticky top-0 z-10 mb-5 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-(--hairline) bg-(--surface-0) lg:-mt-8">
+          <h1 className="truncate text-sm font-semibold">{ASK_NAME}</h1>
+          <button
+            type="button"
+            className="btn-secondary shrink-0 px-2.5 py-1 text-xs"
+            disabled={asking != null}
+            onClick={clear}
+          >
+            New conversation
+          </button>
+        </header>
       )}
 
       {/* One list, so a question stays in place as its answer comes in. */}
@@ -116,7 +124,7 @@ export function AskPage(props: { conversation: AskConversation }) {
             ref={i === lastTurn && !asking && !failed ? latest : undefined}
             question={turn.question}
           >
-            <Answer turn={turn} />
+            <Answer vehicleId={props.vehicleId} turn={turn} index={i} />
           </Exchange>
         ))}
         {asking && (

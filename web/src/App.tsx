@@ -156,7 +156,13 @@ function Shell() {
                   {canAsk && (
                     <Route
                       path="/ask"
-                      element={<AskPage key={vehicleId} conversation={conversation} />}
+                      element={
+                        <AskPage
+                          key={vehicleId}
+                          vehicleId={vehicleId}
+                          conversation={conversation}
+                        />
+                      }
                     />
                   )}
                   <Route path="*" element={<Navigate to="/" replace />} />

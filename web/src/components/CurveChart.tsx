@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { ContentFrame } from '../../components/LoadingState';
-import { STACKED_AXIS_WIDTH, TrendChart } from '../../components/TrendChart';
-import { minuteTicks } from '../../lib/drives';
-import { clock } from '../../lib/format';
-import { fmt, fmtSeconds } from '../../lib/state';
-import { chargingCurveWindow } from './chargingCurve';
-import { smoothByTime, smoothingWindowMinutes } from './smoothing';
+import { ContentFrame } from './LoadingState';
+import { STACKED_AXIS_WIDTH, TrendChart } from './TrendChart';
+import { minuteTicks } from '../lib/drives';
+import { clock } from '../lib/format';
+import { fmt, fmtSeconds } from '../lib/state';
+import { chargingCurveWindow } from '../lib/chargingCurve';
+import { smoothByTime, smoothingWindowMinutes } from '../lib/smoothing';
 
 /**
  * Power and battery level through the session, with the vehicle's forecast

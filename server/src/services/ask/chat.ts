@@ -348,10 +348,11 @@ export function systemPrompt(
       ? "If the functions can't answer, say so plainly. Results name places, addresses and drivers: use them when they help. You can't see coordinates or the route between places, and you can't change anything or control the vehicle."
       : "If the functions can't answer, say so plainly. You can't see places, addresses, routes or who drove, as the user keeps those out (Settings can include them), and you can't change anything or control the vehicle.",
     'Say when a figure is an estimate, or leaves some drives or charges out.',
-    'Answer in the language of the question, briefly, in plain text without Markdown or tables. Use the units in the results.',
+    'Answer in the language of the question, briefly, in plain text without Markdown or tables, and call the user "you". Use the units in the results.',
     `Today is ${today}. Data available:`,
     ...coverage.map((line) => `- ${line}`),
     'For "ever" or "in total", use that kind of data\'s whole range.',
+    'The page already shows your results under your answer, as charts and lists. So never write a list or go through them one by one: answer in one to three sentences, with only the figures that matter.',
   ].join('\n');
 }
 
@@ -440,8 +441,9 @@ export async function ask(
       const result = await trace.lookup(label, shownArguments(call), async () => {
         try {
           const found = await runTool(ctx, name, parseArguments(call.function.arguments));
-          sources.push({ label, result: found as AskSourceDto['result'] });
-          return { result: found, error: null };
+          sources.push({ label, ...found } as AskSourceDto);
+          // Its records are for the page: the model gets the result alone.
+          return { result: found.result, error: null };
         } catch (err) {
           // The model gets another go at a call it got wrong.
           if (err instanceof AskToolError) {

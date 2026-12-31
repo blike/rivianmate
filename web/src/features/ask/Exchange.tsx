@@ -1,9 +1,11 @@
 import { type ReactNode, type Ref, useEffect, useSyncExternalStore } from 'react';
 import { AskIcon } from '../../components/AppIcons';
+import { AnswerText, plainAnswer } from './AnswerText';
 import { AnswerActions } from './AnswerActions';
 import type { AskTurn } from './conversation';
 import type { LiveAnswer } from './liveAnswer';
 import { PastTrace, Trace } from './Trace';
+import { AnswerVisuals } from './AnswerVisuals';
 import { Waiting, useSecondsSince } from './Waiting';
 
 /**
@@ -20,7 +22,7 @@ export function Exchange({
   children: ReactNode;
 }) {
   return (
-    <article ref={ref} className="scroll-mt-20 lg:scroll-mt-26">
+    <article ref={ref} className="scroll-mt-17">
       <div className="flex justify-end">
         <h2 className="max-w-[85%] rounded-3xl rounded-br-md bg-(--surface-2) px-4 py-2.5 text-sm leading-relaxed font-normal wrap-anywhere whitespace-pre-wrap sm:max-w-[75%]">
           <span className="sr-only">You asked: </span>
@@ -68,14 +70,19 @@ export function Working(props: { live: LiveAnswer; since: number; onGrow: () => 
   );
 }
 
-export function Answer(props: { turn: AskTurn }) {
-  const { answer, trace, seconds, sources } = props.turn;
+export function Answer(props: { vehicleId: string; turn: AskTurn; index: number }) {
+  const { question, answer, trace, seconds, sources } = props.turn;
   return (
     <>
       <PastTrace steps={trace} title={`Worked for ${seconds} s`} />
-      {/* Shown as plain text, so nothing a model writes can load or link anywhere. */}
-      <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{answer}</p>
-      <AnswerActions answer={answer} sources={sources} />
+      <AnswerText text={answer} />
+      <AnswerVisuals
+        place={`${props.index}/${question}`}
+        vehicleId={props.vehicleId}
+        sources={sources}
+        question={question}
+      />
+      <AnswerActions answer={plainAnswer(answer)} sources={sources} />
     </>
   );
 }

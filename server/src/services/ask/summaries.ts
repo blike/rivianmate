@@ -27,6 +27,7 @@ export interface DateRange {
 }
 
 export interface DriveFacts {
+  id: number;
   startedAt: Date;
   endedAt: Date | null;
   distanceKm: number | null;
@@ -58,6 +59,7 @@ export interface DriveFilter {
 }
 
 export interface ChargeFacts {
+  id: number;
   startedAt: Date;
   energyKwh: number | null;
   /** The energy is worked out from the battery gained, not reported. */
@@ -471,7 +473,8 @@ function partOfDay(hour: number): string {
   return hour < 18 ? 'afternoon' : 'evening';
 }
 
-export function listDrives(
+/** The drives to list, and how many there were to choose from. */
+function pickDrives(
   rows: readonly DriveFacts[],
   range: DateRange,
   options: { sort: DriveSort; minDistance: number; limit: number },
@@ -503,14 +506,29 @@ export function listDrives(
     most_climbing: (a, b) => b.elevationGainM! - a.elevationGainM!,
   };
   return {
-    ...range,
-    units: unitNames(units),
-    note: EFFICIENCY_NOTE,
-    matching_drives: candidates.length,
-    drives: [...candidates]
-      .sort(order[options.sort])
-      .slice(0, options.limit)
-      .map((d) => ({
+    matching: candidates.length,
+    picked: [...candidates].sort(order[options.sort]).slice(0, options.limit),
+  };
+}
+
+/** Drives one by one, and which they were: `records` is for the page, not the model. */
+export function listDrives(
+  rows: readonly DriveFacts[],
+  range: DateRange,
+  options: { sort: DriveSort; minDistance: number; limit: number },
+  units: UnitPreferences,
+  calendar: LocalCalendar,
+) {
+  const u = unitConversions(units);
+  const { matching, picked } = pickDrives(rows, range, options, units, calendar);
+  return {
+    records: recordsOf(picked),
+    result: {
+      ...range,
+      units: unitNames(units),
+      note: EFFICIENCY_NOTE,
+      matching_drives: matching,
+      drives: picked.map((d) => ({
         date: d.day,
         part_of_day: partOfDay(calendar.hour(d.startedAt)),
         ...(d.personal
@@ -532,6 +550,65 @@ export function listDrives(
         elevation_climbed: elevation(d.elevationGainM, units),
         elevation_descended: elevation(d.elevationLossM, units),
       })),
+    },
+  };
+}
+
+const recordsOf = (rows: readonly { id: number; startedAt: Date }[]) =>
+  rows.map(({ id, startedAt }) => ({ id, startedAt: startedAt.toISOString() }));
+
+export const CHARGE_SORTS = ['newest', 'oldest', 'most_energy', 'most_expensive'] as const;
+export type ChargeSort = (typeof CHARGE_SORTS)[number];
+
+/** Charges one by one, and which they were: `records` is for the page, not the model. */
+export function listCharges(
+  rows: readonly ChargeFacts[],
+  range: DateRange,
+  options: { sort: ChargeSort; limit: number },
+  calendar: LocalCalendar,
+) {
+  const inRange = rows
+    .map((c) => ({ ...c, day: calendar.day(c.startedAt) }))
+    .filter((c) => within(c.day, range));
+  const cost = (c: ChargeFacts) => c.cost ?? c.estimatedCost;
+  const currencies = new Set(inRange.flatMap((c) => c.currency ?? []));
+  if (options.sort === 'most_expensive' && currencies.size > 1) {
+    throw new AskToolError(
+      "These charges are in different currencies, so their costs can't be ranked. Sort by most_energy or newest",
+    );
+  }
+  // Only charges with the figure they're ranked by.
+  const ranked: Partial<Record<ChargeSort, (c: ChargeFacts) => number | null>> = {
+    most_energy: (c) => c.energyKwh,
+    most_expensive: cost,
+  };
+  const figure = ranked[options.sort];
+  const candidates = figure ? inRange.filter((c) => figure(c) != null) : inRange;
+  const at = (c: ChargeFacts) => c.startedAt.getTime();
+  const picked = [...candidates]
+    .sort((a, b) =>
+      figure ? figure(b)! - figure(a)! : options.sort === 'oldest' ? at(a) - at(b) : at(b) - at(a),
+    )
+    .slice(0, options.limit);
+  return {
+    records: recordsOf(picked),
+    result: {
+      ...range,
+      units: { energy: 'kWh' },
+      note: "cost_is_estimate means the cost is priced at the user's saved rate rather than recorded. energy_is_estimate means the energy is worked out from the battery gained.",
+      matching_charges: candidates.length,
+      charges: picked.map((c) => ({
+        date: c.day,
+        part_of_day: partOfDay(calendar.hour(c.startedAt)),
+        ...(c.place == null ? {} : { start_time: calendar.time(c.startedAt), place: c.place }),
+        home_or_away: c.isHome ? 'home' : 'away',
+        energy_added: round(c.energyKwh, 1),
+        energy_is_estimate: c.energyEstimated,
+        cost: round(cost(c), 2),
+        currency: c.currency,
+        cost_is_estimate: c.cost == null && c.estimatedCost != null,
+      })),
+    },
   };
 }
 
