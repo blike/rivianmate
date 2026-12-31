@@ -211,6 +211,7 @@ function RoutePanel(props: {
       minutes: p.minutes,
       speed: u.distance(p.speedKmh),
       elevation: u.elevation(p.altitudeM),
+      battery: p.batteryLevel,
       lat: p.lat,
       lon: p.lon,
     }));
@@ -232,7 +233,7 @@ function RoutePanel(props: {
         height={150}
         loading={loading}
         empty={profile.length < 2}
-        emptyText="No speed or altitude readings for this drive."
+        emptyText="No speed, elevation, or battery readings for this drive."
       >
         <TrendChart
           data={profile}
@@ -251,6 +252,14 @@ function RoutePanel(props: {
               label: 'Speed',
               color: 'var(--accent)',
               unit: u.speedUnit,
+              digits: 0,
+            },
+            {
+              key: 'battery',
+              label: 'Battery',
+              color: 'var(--series-2)',
+              mark: 'line',
+              unit: '%',
               digits: 0,
             },
             {
