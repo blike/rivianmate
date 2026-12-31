@@ -52,6 +52,7 @@ import type {
   UnitPreferences,
   VehicleDto,
   VehicleInsightsDto,
+  VehicleRefreshDto,
   VersionResponse,
   VehicleState,
   WallboxDto,
@@ -125,6 +126,7 @@ export type {
   StatusResponse,
   VehicleDto,
   VehicleInsightsDto,
+  VehicleRefreshDto,
   VehicleState,
   WallboxDto,
 };
@@ -297,6 +299,8 @@ export const api = {
   rivianDisconnect: () => request<{ ok: boolean }>('/api/rivian/disconnect', { method: 'POST' }),
 
   vehicles: () => request<VehicleDto[]>('/api/vehicles'),
+  refreshVehicleNames: () =>
+    request<VehicleRefreshDto>('/api/vehicles/refresh', { method: 'POST' }),
   orders: () => request<OrdersDto>('/api/orders'),
   vehicleState: (id: string) => request<VehicleState>(`/api/vehicles/${id}/state`),
   history: (id: string, metric: HistoryMetric, from: Date, to: Date, bucket: string) =>

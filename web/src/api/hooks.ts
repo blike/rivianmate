@@ -41,6 +41,19 @@ export function useVehicles(enabled = true) {
   return useQuery({ queryKey: ['vehicles'], queryFn: api.vehicles, enabled });
 }
 
+/** Re-reads the names Rivian has for the account's vehicles. */
+export function useRefreshVehicleNames() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.refreshVehicleNames(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vehicles'] }),
+    onError: () => {
+      // A rejected session can stop Rivian tracking, which status reports.
+      void queryClient.invalidateQueries({ queryKey: ['status'] });
+    },
+  });
+}
+
 /**
  * Each vehicle order's journey. Rivian is asked every 15 minutes about
  * orders on their way, so checking the server more often finds nothing new.

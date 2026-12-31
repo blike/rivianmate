@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import type { FeedLatestData, StreamDiagnostics } from '../rivian/subscription.js';
 import type { Db } from '../db/client.js';
 import { type Logger, silentLogger } from '../logger.js';
@@ -25,9 +26,11 @@ import type {
 import {
   ChargingSchedule,
   DepartureSchedule,
+  RivianRateLimitError,
   RivianTokens,
   RivianUnauthenticatedError,
   TimeStampedValue,
+  UserVehicle,
   VehicleState,
   isGraphqlValidationError,
 } from '../rivian/types.js';
@@ -128,6 +131,29 @@ export interface RivianConnection {
   api: RivianApi;
   stream: VehicleStateStream;
 }
+
+/** Display name RivianMate shows for a vehicle, from getUserInfo's entry. */
+export const displayVehicleName = (uv: UserVehicle): string =>
+  uv.name ?? uv.vehicle?.model ?? uv.vin;
+
+/** Entries whose name changed since the monitor last read getUserInfo. */
+export function changedVehicleNames(
+  current: readonly MonitoredVehicle[],
+  fromRivian: readonly UserVehicle[],
+): { id: string; name: string; storedName: string | null }[] {
+  const byId = new Map(fromRivian.map((v) => [v.id, v]));
+  return current.flatMap((v) => {
+    const uv = byId.get(v.id);
+    if (!uv) return [];
+    const name = displayVehicleName(uv);
+    return name === v.name ? [] : [{ id: v.id, name, storedName: uv.name }];
+  });
+}
+
+/** Outcome of asking Rivian for the account's current vehicle names. */
+export type VehicleNameRefreshResult =
+  | { ok: true; updated: number }
+  | { ok: false; error: 'not_connected' | 'unauthorized' | 'rate_limited' | 'failed' };
 
 /**
  * Owns the Rivian connection lifecycle: discovers vehicles, keeps a merged
@@ -374,7 +400,7 @@ export class VehicleMonitor {
     this.vehicles = info.vehicles.map((uv) => ({
       id: uv.id,
       vin: uv.vin,
-      name: uv.name ?? uv.vehicle?.model ?? uv.vin,
+      name: displayVehicleName(uv),
       make: uv.vehicle?.make ?? null,
       model: uv.vehicle?.model ?? null,
       modelYear: uv.vehicle?.modelYear ?? null,
@@ -764,6 +790,47 @@ export class VehicleMonitor {
       this.schedules.set(vehicleId, entry);
     }
     return entry;
+  }
+
+  /**
+   * Rivian serves a vehicle's name from getUserInfo, which otherwise is only
+   * read at startup; a rename in Rivian's app never reaches the state stream.
+   * On request, re-read the account, updating the cache and only the rows
+   * whose display name actually changed.
+   */
+  async refreshVehicleInfo(): Promise<VehicleNameRefreshResult> {
+    const api = this.connection?.api;
+    const generation = this.generation;
+    const stale = () => !this.running || generation !== this.generation;
+    if (!api || stale()) return { ok: false, error: 'not_connected' };
+    try {
+      const info = await api.getUserInfo();
+      if (stale()) return { ok: false, error: 'not_connected' };
+      const changed = changedVehicleNames(this.vehicles, info.vehicles);
+      const byId = new Map(this.vehicles.map((v, index) => [v.id, index]));
+      for (const change of changed) {
+        if (stale()) return { ok: false, error: 'not_connected' };
+        await this.db
+          .update(vehiclesTable)
+          .set({ name: change.storedName })
+          .where(eq(vehiclesTable.id, change.id));
+        // A newer start may have replaced the vehicle list while the row saved.
+        if (stale()) return { ok: false, error: 'not_connected' };
+        const index = byId.get(change.id)!;
+        this.vehicles[index] = { ...this.vehicles[index]!, name: change.name };
+      }
+      return { ok: true, updated: changed.length };
+    } catch (err) {
+      if (err instanceof RivianUnauthenticatedError) {
+        await this.handleAuthFailure();
+        return { ok: false, error: 'unauthorized' };
+      }
+      this.log.warn({ err }, 'vehicle info refresh failed');
+      return {
+        ok: false,
+        error: err instanceof RivianRateLimitError ? 'rate_limited' : 'failed',
+      };
+    }
   }
 
   private async refreshChargingSchedules(): Promise<void> {

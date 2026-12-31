@@ -7,6 +7,7 @@ import type {
   SchedulesDto,
   VehicleDto,
   VehicleInsightsDto,
+  VehicleRefreshDto,
   VehicleSummaryDto,
 } from '../api-types.js';
 import type { AppContext } from '../context.js';
@@ -60,6 +61,24 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
       // The API is Rivian-only; the web app also shows TeslaMate vehicles.
       ...(request.viaApiKey ? [] : ctx.teslamate.getVehicles()),
     ];
+  });
+
+  /** Ask Rivian for the account's current vehicle names, after a rename there. */
+  app.post('/api/vehicles/refresh', async (_request, reply): Promise<VehicleRefreshDto | void> => {
+    const result = await ctx.monitor.refreshVehicleInfo();
+    if (!result.ok) {
+      switch (result.error) {
+        case 'not_connected':
+          return reply.code(409).send({ error: 'Rivian is not connected' });
+        case 'unauthorized':
+          return reply.code(401).send({ error: 'Rivian rejected the credentials' });
+        case 'rate_limited':
+          return reply.code(429).send({ error: 'Rivian is rate limiting; try again later' });
+        default:
+          return reply.code(502).send({ error: 'Couldn’t refresh vehicle names; try again' });
+      }
+    }
+    return { updated: result.updated };
   });
 
   app.get<{ Params: { id: string; view: string } }>(

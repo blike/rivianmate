@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  useRefreshVehicleNames,
   useRemoveTeslaMate,
   useRivianDisconnect,
   useSetTeslaMate,
   useStatus,
   useTeslaMate,
 } from '../../api/hooks';
+import { ApiError } from '../../api/client';
 import { Dot } from '../../components/Dot';
 import { Skeleton } from '../../components/LoadingState';
 import { relativeTime } from '../../lib/freshness';
@@ -26,6 +28,7 @@ export function AccountsPanel() {
   const { data: status, isPending: statusPending } = useStatus();
   const { data: teslamate, isPending: teslamatePending } = useTeslaMate();
   const disconnect = useRivianDisconnect();
+  const refreshNames = useRefreshVehicleNames();
   const remove = useRemoveTeslaMate();
   const [editingTeslaMate, setEditingTeslaMate] = useState(false);
   const [confirming, setConfirming] = useState<Kind | null>(null);
@@ -86,19 +89,53 @@ export function AccountsPanel() {
         <>
           {hasRivian && (
             <SettingRow
-              label={status.rivianEmail ?? 'Rivian account'}
+              label={
+                <span className="wrap-anywhere">{status.rivianEmail ?? 'Rivian account'}</span>
+              }
               description={
-                <Status
-                  source="Rivian"
-                  color={rivianExpired ? 'var(--status-warning)' : 'var(--status-good)'}
-                >
-                  {rivianExpired ? 'Signed out' : 'Connected'}
-                  {status.mockMode && ' · Simulated vehicle'}
-                </Status>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Status
+                    source="Rivian"
+                    color={rivianExpired ? 'var(--status-warning)' : 'var(--status-good)'}
+                  >
+                    {rivianExpired ? 'Signed out' : 'Connected'}
+                    {status.mockMode && ' · Simulated vehicle'}
+                  </Status>
+                  {status.rivianConnected && !rivianExpired && (
+                    <button
+                      type="button"
+                      className="text-(--text-secondary) underline underline-offset-2 hover:text-(--text-primary) disabled:opacity-60"
+                      title="Refresh after renaming a vehicle in the Rivian app"
+                      disabled={refreshNames.isPending}
+                      onClick={() => refreshNames.mutate()}
+                    >
+                      {refreshNames.isPending ? 'Refreshing…' : 'Refresh vehicle names'}
+                    </button>
+                  )}
+                </span>
+              }
+              below={
+                refreshNames.isSuccess ? (
+                  <p role="status" className="mt-2.5 text-xs text-(--status-good)">
+                    {refreshedNames(refreshNames.data.updated)}
+                  </p>
+                ) : refreshNames.isError ? (
+                  <p role="alert" className="mt-2.5 text-xs text-(--status-critical)">
+                    {refreshNames.error instanceof ApiError
+                      ? refreshNames.error.message
+                      : 'Couldn’t refresh vehicle names. Try again.'}
+                  </p>
+                ) : null
               }
             >
               {rivianExpired && (
-                <button className="btn-secondary" onClick={() => setRivianSignIn('reauth')}>
+                <button
+                  className="btn-secondary"
+                  onClick={() => {
+                    refreshNames.reset();
+                    setRivianSignIn('reauth');
+                  }}
+                >
                   Reconnect
                 </button>
               )}
@@ -193,6 +230,11 @@ export function AccountsPanel() {
       )}
     </SettingsGroup>
   );
+}
+
+function refreshedNames(updated: number): string {
+  if (updated === 0) return 'Vehicle names are up to date';
+  return `Updated ${updated} vehicle name${updated === 1 ? '' : 's'}`;
 }
 
 /** "Rivian · Connected", with a status dot. */
