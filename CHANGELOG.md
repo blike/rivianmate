@@ -1,5 +1,63 @@
 # Changelog
 
+## v0.15.0 — 2026-12-31
+
+This update brings **AI Assistant**, which answers questions about your driving, charging, battery
+and tires using a model you choose, and lets you **refresh vehicle names** after a rename.
+
+### What's new
+
+#### AI Assistant
+
+- Ask questions like "How does cold weather go with my efficiency?" or "Is one tire losing air
+  faster than the others?", and follow up on the answers.
+- It's off until you set it up under **Settings → AI Assistant**. Use a model on your own network,
+  such as Ollama or LM Studio, or a service such as ChatGPT, Claude, Gemini or OpenRouter. Services
+  may charge for API use.
+- Answers come with figures, charts, and drives and charges you can open to see the route or
+  charging curve. RivianMate draws these from your own data, not from what the model writes.
+- Models can get things wrong. **Data used**, under each answer, shows the figures the model was
+  given.
+- It's read-only: it can't change your data or control the vehicle. Conversations aren't saved.
+- It works for vehicles from your Rivian account, not TeslaMate's.
+
+The [AI Assistant guide](https://rivianmate.org/docs/configuration/ai-assistant) has the setup for
+each service and more questions to try.
+
+### Improvements
+
+- The README is shorter, and setup details are now on the
+  [docs site](https://rivianmate.org/docs/intro), including a new
+  [TeslaMate page](https://rivianmate.org/docs/integrations/teslamate).
+
+### Fixes
+
+- Renaming a vehicle in the Rivian app didn't change its name in RivianMate. Select **Refresh
+  vehicle names** beside your Rivian account in **Settings → General** to update it.
+
+### How to update
+
+1. Back up your database.
+2. Keep your existing `APP_SECRET` and database volume.
+3. Run `docker compose pull && docker compose up -d`.
+
+**Privacy:** if you turn on AI Assistant, your questions and the figures looked up to answer them go
+to the model you choose. Coordinates, routes, your VIN and your Rivian account are never looked up.
+Places, addresses and names are sent only with **Include places and names** on, which is the default
+for a model on your own network and off for any other. See
+[Privacy & security](https://rivianmate.org/docs/privacy-security) for the full list.
+
+#### Pull requests
+
+#151 #157 #168 #169
+
+### Thanks
+
+@edasque for AI Assistant, @Ketock for refreshing vehicle names, and @mattzuba for reporting #156.
+
+**Full Changelog**:
+[https://github.com/blike/rivianmate/compare/v0.14.0...v0.15.0](https://github.com/blike/rivianmate/compare/v0.14.0...v0.15.0)
+
 ## v0.14.0 — 2026-12-30
 
 This update brings **Gear Guard status** and **more detailed Grafana dashboards**, and fixes
